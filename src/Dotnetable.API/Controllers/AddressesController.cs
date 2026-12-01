@@ -1,3 +1,4 @@
+using Dotnetable.Application;
 using Dotnetable.Application.Authorization;
 using Dotnetable.Application.DTOs;
 using Dotnetable.Application.Interfaces;
@@ -21,18 +22,18 @@ public class AddressesController : BaseController
     public AddressesController(IWebsiteClientAddressService addresses) => _addresses = addresses;
 
     [HttpGet]
-    public async Task<IActionResult> GetAll(CancellationToken ct = default)
+    public async Task<IActionResult> GetAll([FromQuery] string? lang, CancellationToken ct = default)
     {
         var clientId = CurrentClientId;
         var items = await _addresses.GetByClientIdAsync(clientId, ct);
-        return Ok(items.Select(ToDto));
+        return Ok(items.Select(a => ToDto(a, lang)));
     }
 
     [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetById(int id, CancellationToken ct = default)
+    public async Task<IActionResult> GetById(int id, [FromQuery] string? lang, CancellationToken ct = default)
     {
         var address = await _addresses.GetByIdAsync(id, CurrentClientId, ct);
-        return address is null ? NotFound() : Ok(ToDto(address));
+        return address is null ? NotFound() : Ok(ToDto(address, lang));
     }
 
     [HttpPost]
@@ -62,7 +63,7 @@ public class AddressesController : BaseController
                 message = $"You can save up to {Application.AppConstants.MaxClientAddresses} addresses.",
             }),
             _ => CreatedAtAction(nameof(GetById), new { id = address.WebsiteClientAddressID },
-                ToDto(address)),
+                ToDto(address, null)),
         };
     }
 
@@ -105,17 +106,20 @@ public class AddressesController : BaseController
             ? id
             : throw new InvalidOperationException("Token does not carry a client id.");
 
-    private static AddressDto ToDto(WebsiteClientAddress a) => new()
+    private static AddressDto ToDto(WebsiteClientAddress a, string? lang) => new()
     {
         WebsiteClientAddressID = a.WebsiteClientAddressID,
         Title = a.Title,
         ReceiverName = a.ReceiverName,
         CountryId = a.CountryId,
-        CountryName = a.Country?.Title,
+        CountryName = a.Country is null ? null : LocationTitles.Resolve(
+            a.Country.LanguageCode, a.Country.Title, a.Country.CountryTranslations.Select(t => (t.LanguageCode, t.Title)), lang),
         CityId = a.CityId,
-        CityName = a.City?.Title,
+        CityName = a.City is null ? null : LocationTitles.Resolve(
+            a.City.LanguageCode, a.City.Title, a.City.CityTranslations.Select(t => (t.LanguageCode, t.Title)), lang),
         StateId = a.City?.StateID,
-        StateName = a.City?.State?.Title,
+        StateName = a.City?.State is null ? null : LocationTitles.Resolve(
+            a.City.State.LanguageCode, a.City.State.Title, a.City.State.StateTranslations.Select(t => (t.LanguageCode, t.Title)), lang),
         AddressLine = a.AddressLine,
         PostalCode = a.PostalCode,
         Phone = a.Phone,

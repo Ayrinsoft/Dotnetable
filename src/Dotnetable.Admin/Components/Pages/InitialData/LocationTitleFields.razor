@@ -1,0 +1,78 @@
+@inject ILanguageService LanguageService
+@inject IPageLocalizer L
+
+@if (_ready)
+{
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+        @L["location.translation_hint", "Persian is the default title. English sits beside it. Leave a language blank to fall back to Persian."]
+    </MudText>
+    <MudGrid Spacing="3">
+        <MudItem xs="12" sm="6">
+            <MudTextField T="string" Value="@PrimaryTitle" ValueChanged="PrimaryTitleChanged"
+                          Label="@($"{FieldLabel} ({_faName})")" Variant="Variant.Outlined"
+                          Required="true" RequiredError="@L["required", "This field is required."]"
+                          MaxLength="@MaxLength" />
+        </MudItem>
+        @foreach (var (code, label) in _featured)
+        {
+            var lang = code;
+            <MudItem xs="12" sm="6">
+                <MudTextField T="string" Value="@Get(lang)" ValueChanged="@(v => Set(lang, v))"
+                              Label="@($"{FieldLabel} ({label})")" Variant="Variant.Outlined"
+                              MaxLength="@MaxLength" />
+            </MudItem>
+        }
+        @if (_more.Length > 0)
+        {
+            <MudItem xs="12">
+                <MudExpansionPanels Elevation="0">
+                    <MudExpansionPanel Text="@L["other_languages", "Other languages"]">
+                        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
+                            @L["other_languages.hint", "Main fields above are the site default language. Leave a translation blank to fall back to the default."]
+                        </MudText>
+                        @foreach (var (code, label) in _more)
+                        {
+                            var lang = code;
+                            <MudTextField T="string" Value="@Get(lang)" ValueChanged="@(v => Set(lang, v))"
+                                          Label="@($"{FieldLabel} ({label})")" Variant="Variant.Outlined"
+                                          MaxLength="@MaxLength" Margin="Margin.Dense" Class="mb-2" />
+                        }
+                    </MudExpansionPanel>
+                </MudExpansionPanels>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+@code {
+    [Parameter] public string FieldLabel { get; set; } = "Title";
+    [Parameter] public string PrimaryTitle { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> PrimaryTitleChanged { get; set; }
+    [Parameter] public Dictionary<string, string> Translations { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    [Parameter] public int MaxLength { get; set; } = 48;
+
+    private bool _ready;
+    private string _faName = "فارسی";
+    private (string Code, string Label)[] _featured = [("en", "English")];
+    private (string Code, string Label)[] _more = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await L.EnsureLoadedAsync();
+        var active = await LanguageService.GetActiveCatalogAsync();
+        _faName = active.FirstOrDefault(l => LocationTitles.Normalize(l.LanguageCode) == LocationTitles.DefaultLanguage)?.Name ?? "فارسی";
+        var english = active.FirstOrDefault(l => LocationTitles.Normalize(l.LanguageCode) == "en");
+        _featured = [("en", english?.Name ?? "English")];
+        _more = active
+            .Select(l => (Code: LocationTitles.Normalize(l.LanguageCode), l.Name))
+            .Where(l => l.Code.Length == 2 && l.Code != LocationTitles.DefaultLanguage && l.Code != "en")
+            .DistinctBy(l => l.Code)
+            .Select(l => (l.Code, l.Name))
+            .ToArray();
+        _ready = true;
+    }
+
+    private string Get(string code) => Translations.TryGetValue(code, out var value) ? value : string.Empty;
+
+    private void Set(string code, string? value) => Translations[code] = value ?? string.Empty;
+}

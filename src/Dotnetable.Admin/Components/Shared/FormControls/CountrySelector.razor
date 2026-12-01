@@ -48,6 +48,7 @@
             var needle = value.Trim();
             q = q.Where(c =>
                 c.Title.Contains(needle, StringComparison.OrdinalIgnoreCase)
+                || c.CountryTranslations.Any(t => t.Title.Contains(needle, StringComparison.OrdinalIgnoreCase))
                 || (c.CountryCode?.Contains(needle, StringComparison.OrdinalIgnoreCase) ?? false)
                 || c.CountryID.ToString().Contains(needle, StringComparison.OrdinalIgnoreCase));
         }

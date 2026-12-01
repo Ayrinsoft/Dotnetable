@@ -48,6 +48,7 @@
             var needle = value.Trim();
             q = q.Where(s =>
                 s.Title.Contains(needle, StringComparison.OrdinalIgnoreCase)
+                || s.StateTranslations.Any(t => t.Title.Contains(needle, StringComparison.OrdinalIgnoreCase))
                 || s.StateID.ToString().Contains(needle, StringComparison.OrdinalIgnoreCase));
         }
         return Task.FromResult(q);

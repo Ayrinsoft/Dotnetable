@@ -1,3 +1,4 @@
+using Dotnetable.Application;
 using Dotnetable.Domain.Entities;
 using Dotnetable.Infrastructure.Data;
 using Dotnetable.Infrastructure.Services;
@@ -170,6 +171,94 @@ public class LocationServiceTests : IDisposable
         rows.Should().HaveCount(2);
         rows[0][0].Should().Be("CountryCode");
         rows[1][0].Should().Be("IR");
+    }
+
+    [Fact]
+    public async Task SaveCountryTranslations_StoresEnglish_AndDropsBlank()
+    {
+        var country = await _service.CreateCountryAsync(new Country
+        {
+            CountryCode = "IR", Title = "ایران", LanguageCode = "fa", PhonePerfix = "98",
+        });
+
+        await _service.SaveCountryTranslationsAsync(country.CountryID, new Dictionary<string, string>
+        {
+            ["en"] = "Iran",
+            ["fa"] = "نباید ذخیره شود",
+            ["de"] = "  ",
+        });
+
+        var stored = await _service.GetCountryTranslationsAsync(country.CountryID);
+        stored.Should().Equal(new Dictionary<string, string> { ["en"] = "Iran" });
+
+        await _service.SaveCountryTranslationsAsync(country.CountryID, new Dictionary<string, string> { ["en"] = "" });
+        (await _service.GetCountryTranslationsAsync(country.CountryID)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ImportCountries_SavesEnglishBesidePersian_AndUpdatesExisting()
+    {
+        await _service.CreateCountryAsync(new Country
+        {
+            CountryCode = "TR", Title = "ترکیه", LanguageCode = "fa", PhonePerfix = "90",
+        });
+
+        string[] headers = ["CountryCode", "Title", "PhonePrefix", "Title_en"];
+        object?[][] data =
+        [
+            ["IR", "ایران", "98", "Iran"],
+            ["TR", "ترکیه", "90", "Turkey"],
+        ];
+        await using var stream = new MemoryStream(TestExcel.Registry.Write("Countries", headers, data));
+        var result = await _service.ImportCountriesAsync(stream);
+
+        result.Added.Should().Be(1);
+        result.Updated.Should().Be(1);
+        result.Skipped.Should().Be(0);
+
+        var iran = await _context.Countries.Include(c => c.CountryTranslations).SingleAsync(c => c.CountryCode == "IR");
+        iran.Title.Should().Be("ایران");
+        iran.LanguageCode.Should().Be("fa");
+        iran.CountryTranslations.Should().ContainSingle(t => t.LanguageCode == "en" && t.Title == "Iran");
+
+        var turkey = await _context.Countries.Include(c => c.CountryTranslations).SingleAsync(c => c.CountryCode == "TR");
+        turkey.Title.Should().Be("ترکیه");
+        turkey.CountryTranslations.Should().ContainSingle(t => t.Title == "Turkey");
+    }
+
+    [Fact]
+    public async Task ImportCities_MatchesStateByTranslation_AndStoresEnglishTitle()
+    {
+        var iran = await _service.CreateCountryAsync(new Country
+        {
+            CountryCode = "IR", Title = "ایران", LanguageCode = "fa", PhonePerfix = "98",
+        });
+        var state = await _service.CreateStateAsync(new State
+        {
+            CountryID = iran.CountryID, Title = "تهران", LanguageCode = "fa", Active = true,
+        });
+        await _service.SaveStateTranslationsAsync(state.StateID, new Dictionary<string, string> { ["en"] = "Tehran" });
+
+        string[] headers = ["CountryCode", "Title", "StateTitle", "Latitude", "Longitude", "Active", "Title_en"];
+        object?[][] data = [["IR", "تهران", "Tehran", "35.6", "51.3", "true", "Tehran"]];
+        await using var stream = new MemoryStream(TestExcel.Registry.Write("Cities", headers, data));
+        var result = await _service.ImportCitiesAsync(stream);
+
+        result.Added.Should().Be(1);
+        var city = await _context.Cities.Include(c => c.CityTranslations).SingleAsync();
+        city.StateID.Should().Be(state.StateID);
+        city.Title.Should().Be("تهران");
+        city.LanguageCode.Should().Be("fa");
+        city.CityTranslations.Should().ContainSingle(t => t.LanguageCode == "en" && t.Title == "Tehran");
+    }
+
+    [Fact]
+    public void Resolve_UsesTranslation_AndFallsBackToPersian()
+    {
+        var rows = new[] { ("en", "Iran") };
+        LocationTitles.Resolve("fa", "ایران", rows, "en").Should().Be("Iran");
+        LocationTitles.Resolve("fa", "ایران", rows, "de").Should().Be("ایران");
+        LocationTitles.Resolve("fa", "ایران", rows, null).Should().Be("ایران");
     }
 
     public void Dispose() => _context.Dispose();

@@ -23,7 +23,7 @@ public class CheckoutController : Controller
         if (cart is null || cart.Items.Count == 0)
             return RedirectToAction("Index", "Cart");
 
-        var addresses = await _api.GetAddressesAsync(ct);
+        var addresses = await _api.GetAddressesAsync(ct, Request.Cookies["lang"]);
         var defaultAddress = addresses.FirstOrDefault(a => a.IsDefault) ?? addresses.FirstOrDefault();
         var cartSubtotal = cart.SubTotal?.Amount ?? 0;
         var shippingOptions = await _api.GetShippingOptionsAsync(

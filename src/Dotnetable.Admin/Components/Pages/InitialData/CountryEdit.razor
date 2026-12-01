@@ -28,20 +28,19 @@ else if (_item is not null)
     <MudForm @ref="_form">
         <MudPaper Elevation="0" Class="border rounded-lg pa-6 mb-4">
             <MudGrid Spacing="3">
-                <MudItem xs="12" sm="4">
-                    <MudTextField @bind-Value="_item.Title" Label="@L["title", "Title"]" Variant="Variant.Outlined"
-                                  Required="true" RequiredError="@L["required", "This field is required."]" />
+                <MudItem xs="12">
+                    <LocationTitleFields FieldLabel="@L["title", "Title"]"
+                                         PrimaryTitle="@_item.Title"
+                                         PrimaryTitleChanged="@(v => _item.Title = v)"
+                                         Translations="_titles"
+                                         MaxLength="42" />
                 </MudItem>
-                <MudItem xs="12" sm="2">
+                <MudItem xs="12" sm="4">
                     <MudTextField @bind-Value="_item.CountryCode" Label="@L["country.code_iso", "Country Code (ISO 2)"]"
                                   Variant="Variant.Outlined" MaxLength="2" Required="true"
                                   RequiredError="@L["required", "This field is required."]" Placeholder="IR" />
                 </MudItem>
-                <MudItem xs="12" sm="2">
-                    <MudTextField @bind-Value="_item.LanguageCode" Label="@L["language_code", "Language Code"]"
-                                  Variant="Variant.Outlined" MaxLength="2" Placeholder="fa" />
-                </MudItem>
-                <MudItem xs="12" sm="2">
+                <MudItem xs="12" sm="4">
                     <MudTextField @bind-Value="_item.PhonePerfix" Label="@L["phone_prefix", "Phone Prefix"]"
                                   Variant="Variant.Outlined" MaxLength="3"
                                   HelperText="@L["country.phone_prefix_hint", "Dialing code without + (e.g. 98, 1, 971)"]" />
@@ -75,6 +74,7 @@ else if (_item is not null)
 
     private MudForm _form = null!;
     private Country? _item;
+    private readonly Dictionary<string, string> _titles = new(StringComparer.OrdinalIgnoreCase);
     private bool _loading = true;
     private bool _saving;
     private string[]? _formErrors;
@@ -93,12 +93,19 @@ else if (_item is not null)
 
         if (_isNew)
         {
-            _item = new Country { CountryCode = string.Empty, LanguageCode = string.Empty, Title = string.Empty, PhonePerfix = string.Empty };
+            _item = new Country
+            {
+                CountryCode = string.Empty,
+                LanguageCode = LocationTitles.DefaultLanguage,
+                Title = string.Empty,
+                PhonePerfix = string.Empty,
+            };
         }
         else
         {
             _item = await LocationService.GetCountryByIdAsync(Id);
-            if (_item is null) Nav.NavigateTo("/initial-data/countries");
+            if (_item is null) { Nav.NavigateTo("/initial-data/countries"); return; }
+            LoadTitles(_item, await LocationService.GetCountryTranslationsAsync(Id), _titles);
         }
         _loading = false;
     }
@@ -112,14 +119,17 @@ else if (_item is not null)
         _saving = true;
         try
         {
+            _item!.LanguageCode = LocationTitles.DefaultLanguage;
             if (_isNew)
             {
-                await LocationService.CreateCountryAsync(_item!);
+                await LocationService.CreateCountryAsync(_item);
+                await LocationService.SaveCountryTranslationsAsync(_item.CountryID, _titles);
                 Snackbar.Add(L["country.created", "Country created successfully."], Severity.Success);
             }
             else
             {
-                await LocationService.UpdateCountryAsync(_item!);
+                await LocationService.UpdateCountryAsync(_item);
+                await LocationService.SaveCountryTranslationsAsync(_item.CountryID, _titles);
                 Snackbar.Add(L["saved", "Changes saved successfully."], Severity.Success);
             }
             Nav.NavigateTo("/initial-data/countries");
@@ -129,5 +139,17 @@ else if (_item is not null)
             Snackbar.Add($"{L["save_failed", "Save failed"]}: {ex.Message}", Severity.Error);
         }
         finally { _saving = false; }
+    }
+
+    private static void LoadTitles(Country item, IReadOnlyDictionary<string, string> stored, IDictionary<string, string> target)
+    {
+        target.Clear();
+        foreach (var (code, value) in stored)
+            target[code] = value;
+        var title = item.Title;
+        var language = item.LanguageCode;
+        LocationTitles.PromotePersian(ref title, ref language, target);
+        item.Title = title;
+        item.LanguageCode = language;
     }
 }

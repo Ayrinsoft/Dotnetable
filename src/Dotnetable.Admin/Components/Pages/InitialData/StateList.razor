@@ -37,7 +37,7 @@
 </MudStack>
 
 <DNDismissibleAlert StorageKey="initial-data.state.import-hint">
-    @L["state.import_hint", "Download the sample Excel (.xlsx). Use CountryCode + Title. Duplicate titles in the same country are skipped; the same title in another country is allowed."]
+    @L["state.import_hint", "Title is Persian, the default. Add Title_en for English, and Title_xx for any other language. Duplicate titles in the same country are not inserted again; language columns on that row are saved."]
 </DNDismissibleAlert>
 
 <MudPaper Elevation="0" Class="app-card rounded-lg pa-4">
@@ -64,9 +64,15 @@
                                        Color="Color.Primary" Href="@($"/initial-data/states/{s.StateID}")" />
                     </td>
                     <td>@s.StateID</td>
-                    <td>@s.Title</td>
+                    <td>
+                        <div>@s.Title</div>
+                        @if (LocationTitles.Find(s.StateTranslations.Select(t => (t.LanguageCode, t.Title)), "en") is string enTitle)
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@enTitle</MudText>
+                        }
+                    </td>
                     <td>@(s.Country?.Title ?? s.CountryID.ToString())</td>
-                    <td>@s.LanguageCode</td>
+                    <td>@LocationTitles.Describe(s.LanguageCode, s.StateTranslations.Select(t => t.LanguageCode))</td>
                     <td>
                         <MudSwitch T="bool" Value="s.Active" Color="Color.Success"
                                    Disabled="_toggling.Contains(s.StateID)"
@@ -172,7 +178,7 @@
             buffer.Position = 0;
 
             var result = await LocationService.ImportStatesAsync(buffer);
-            var summary = $"{L["import.done", "Import finished"]}: {result.Added} {L["import.added", "added"]}, {result.Skipped} {L["import.skipped", "skipped"]}.";
+            var summary = ImportSummary(result);
             Snackbar.Add(summary, result.HasErrors ? Severity.Warning : Severity.Success);
             foreach (var error in result.Errors.Take(5))
                 Snackbar.Add(error, Severity.Warning);
@@ -187,5 +193,13 @@
             Snackbar.Add($"{L["import.failed", "Import failed"]}: {ex.Message}", Severity.Error);
         }
         finally { _busy = false; }
+    }
+
+    private string ImportSummary(LocationImportResult result)
+    {
+        var text = $"{L["import.done", "Import finished"]}: {result.Added} {L["import.added", "added"]}";
+        if (result.Updated > 0)
+            text += $", {result.Updated} {L["import.updated", "updated"]}";
+        return text + $", {result.Skipped} {L["import.skipped", "skipped"]}.";
     }
 }

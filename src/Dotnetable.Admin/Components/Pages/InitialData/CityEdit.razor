@@ -28,25 +28,24 @@ else if (_item is not null)
     <MudForm @ref="_form">
         <MudPaper Elevation="0" Class="border rounded-lg pa-6 mb-4">
             <MudGrid Spacing="3">
-                <MudItem xs="12" sm="4">
-                    <MudTextField @bind-Value="_item.Title" Label="@L["city.name", "City Name"]" Variant="Variant.Outlined"
-                                  Required="true" RequiredError="@L["required", "This field is required."]" />
+                <MudItem xs="12">
+                    <LocationTitleFields FieldLabel="@L["city.name", "City Name"]"
+                                         PrimaryTitle="@_item.Title"
+                                         PrimaryTitleChanged="@(v => _item.Title = v)"
+                                         Translations="_titles"
+                                         MaxLength="48" />
                 </MudItem>
-                <MudItem xs="12" sm="3">
+                <MudItem xs="12" sm="4">
                     <CountrySelector Value="@(_item.CountryID == 0 ? null : _item.CountryID)"
                                      ValueChanged="OnCountryIdChanged"
                                      Countries="_countries" Label="@L["country", "Country"]"
                                      Required="true" RequiredError="@L["required", "This field is required."]"
                                      Clearable="false" />
                 </MudItem>
-                <MudItem xs="12" sm="3">
+                <MudItem xs="12" sm="4">
                     <StateSelector Value="_item.StateID" ValueChanged="@(id => _item.StateID = id)"
                                    States="_states" Label="@L["city.state_optional", "State (optional)"]"
                                    Clearable="true" />
-                </MudItem>
-                <MudItem xs="12" sm="2">
-                    <MudTextField @bind-Value="_item.LanguageCode" Label="@L["language_code", "Language Code"]"
-                                  Variant="Variant.Outlined" MaxLength="2" Placeholder="fa" />
                 </MudItem>
                 <MudItem xs="12" sm="3">
                     <MudNumericField T="double?" @bind-Value="_item.Latitude" Label="@L["latitude", "Latitude"]"
@@ -89,6 +88,7 @@ else if (_item is not null)
 
     private MudForm _form = null!;
     private City? _item;
+    private readonly Dictionary<string, string> _titles = new(StringComparer.OrdinalIgnoreCase);
     private List<Country> _countries = new();
     private List<State> _states = new();
     private bool _loading = true;
@@ -115,7 +115,7 @@ else if (_item is not null)
             _item = new City
             {
                 Title = string.Empty,
-                LanguageCode = "en",
+                LanguageCode = LocationTitles.DefaultLanguage,
                 Active = true,
                 CountryID = firstCountry?.CountryID ?? 0,
                 Longitude = 0,
@@ -127,6 +127,7 @@ else if (_item is not null)
         {
             _item = await LocationService.GetCityByIdAsync(Id);
             if (_item is null) { Nav.NavigateTo("/initial-data/cities"); return; }
+            LoadTitles(_item, await LocationService.GetCityTranslationsAsync(Id));
             _states = (await LocationService.GetStatesByCountryAsync(_item.CountryID)).ToList();
         }
         _loading = false;
@@ -150,14 +151,17 @@ else if (_item is not null)
         _saving = true;
         try
         {
+            _item!.LanguageCode = LocationTitles.DefaultLanguage;
             if (_isNew)
             {
-                await LocationService.CreateCityAsync(_item!);
+                await LocationService.CreateCityAsync(_item);
+                await LocationService.SaveCityTranslationsAsync(_item.CityID, _titles);
                 Snackbar.Add(L["city.created", "City created successfully."], Severity.Success);
             }
             else
             {
-                await LocationService.UpdateCityAsync(_item!);
+                await LocationService.UpdateCityAsync(_item);
+                await LocationService.SaveCityTranslationsAsync(_item.CityID, _titles);
                 Snackbar.Add(L["saved", "Changes saved successfully."], Severity.Success);
             }
             Nav.NavigateTo("/initial-data/cities");
@@ -167,5 +171,17 @@ else if (_item is not null)
             Snackbar.Add($"{L["save_failed", "Save failed"]}: {ex.Message}", Severity.Error);
         }
         finally { _saving = false; }
+    }
+
+    private void LoadTitles(City item, IReadOnlyDictionary<string, string> stored)
+    {
+        _titles.Clear();
+        foreach (var (code, value) in stored)
+            _titles[code] = value;
+        var title = item.Title;
+        var language = item.LanguageCode;
+        LocationTitles.PromotePersian(ref title, ref language, _titles);
+        item.Title = title;
+        item.LanguageCode = language;
     }
 }

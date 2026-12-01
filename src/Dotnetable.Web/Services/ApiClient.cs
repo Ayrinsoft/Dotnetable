@@ -503,26 +503,29 @@ public class ApiClient
 
     // ── Location reference data ─────────────────────────────────────
 
-    public async Task<IReadOnlyList<LocationOptionDto>> GetCountriesAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<LocationOptionDto>> GetCountriesAsync(CancellationToken ct = default, string? lang = null)
     {
-        try { return await _http.GetFromJsonAsync<List<LocationOptionDto>>("api/locations/countries", ct) ?? new(); }
+        try { return await _http.GetFromJsonAsync<List<LocationOptionDto>>(WithLang("api/locations/countries", lang), ct) ?? new(); }
         catch (HttpRequestException) { return Array.Empty<LocationOptionDto>(); }
         catch (NotSupportedException) { return Array.Empty<LocationOptionDto>(); }
     }
 
-    public async Task<IReadOnlyList<LocationOptionDto>> GetCitiesAsync(int countryId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<LocationOptionDto>> GetCitiesAsync(int countryId, CancellationToken ct = default, string? lang = null)
     {
-        try { return await _http.GetFromJsonAsync<List<LocationOptionDto>>($"api/locations/countries/{countryId}/cities", ct) ?? new(); }
+        try { return await _http.GetFromJsonAsync<List<LocationOptionDto>>(WithLang($"api/locations/countries/{countryId}/cities", lang), ct) ?? new(); }
         catch (HttpRequestException) { return Array.Empty<LocationOptionDto>(); }
         catch (NotSupportedException) { return Array.Empty<LocationOptionDto>(); }
     }
+
+    private static string WithLang(string path, string? lang) =>
+        string.IsNullOrWhiteSpace(lang) ? path : $"{path}?lang={Uri.EscapeDataString(lang)}";
 
     // ── Customer addresses (requires the caller's JWT cookie — see BearerTokenHandler) ──
 
     /// <summary>The signed-in customer's saved addresses, or an empty list when unreachable/unauthorized.</summary>
-    public async Task<IReadOnlyList<AddressDto>> GetAddressesAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<AddressDto>> GetAddressesAsync(CancellationToken ct = default, string? lang = null)
     {
-        try { return await _http.GetFromJsonAsync<List<AddressDto>>("api/addresses", ct) ?? new(); }
+        try { return await _http.GetFromJsonAsync<List<AddressDto>>(WithLang("api/addresses", lang), ct) ?? new(); }
         catch (HttpRequestException) { return Array.Empty<AddressDto>(); }
         catch (NotSupportedException) { return Array.Empty<AddressDto>(); }
     }

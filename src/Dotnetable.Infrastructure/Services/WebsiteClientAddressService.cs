@@ -17,8 +17,9 @@ public class WebsiteClientAddressService : IWebsiteClientAddressService
         await using var _context = await _contextFactory.CreateDbContextAsync(ct);
 
         return await _context.WebsiteClientAddresses.AsNoTracking()
-            .Include(a => a.Country)
-            .Include(a => a.City).ThenInclude(c => c!.State)
+            .Include(a => a.Country).ThenInclude(c => c!.CountryTranslations)
+            .Include(a => a.City).ThenInclude(c => c!.CityTranslations)
+            .Include(a => a.City).ThenInclude(c => c!.State).ThenInclude(s => s!.StateTranslations)
             .Where(a => a.WebsiteClientID == clientId)
             .OrderByDescending(a => a.IsDefault)
             .ThenBy(a => a.WebsiteClientAddressID)
@@ -30,8 +31,9 @@ public class WebsiteClientAddressService : IWebsiteClientAddressService
         await using var _context = await _contextFactory.CreateDbContextAsync(ct);
 
         return await _context.WebsiteClientAddresses.AsNoTracking()
-            .Include(a => a.Country)
-            .Include(a => a.City).ThenInclude(c => c!.State)
+            .Include(a => a.Country).ThenInclude(c => c!.CountryTranslations)
+            .Include(a => a.City).ThenInclude(c => c!.CityTranslations)
+            .Include(a => a.City).ThenInclude(c => c!.State).ThenInclude(s => s!.StateTranslations)
             .FirstOrDefaultAsync(a => a.WebsiteClientAddressID == addressId && a.WebsiteClientID == clientId, ct);
     }
 

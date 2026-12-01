@@ -197,14 +197,15 @@ public class AccountController : Controller
         if (!Request.Cookies.ContainsKey(ClientAuth.TokenCookie))
             return RedirectToAction(nameof(HomeController.Index), "Home");
 
-        var addresses = await _api.GetAddressesAsync(ct);
-        ViewBag.Countries = await _api.GetCountriesAsync(ct);
+        var lang = Request.Cookies["lang"];
+        var addresses = await _api.GetAddressesAsync(ct, lang);
+        ViewBag.Countries = await _api.GetCountriesAsync(ct, lang);
         return View(addresses);
     }
 
     [HttpGet]
     public async Task<IActionResult> Cities(int countryId, CancellationToken ct = default) =>
-        Ok(await _api.GetCitiesAsync(countryId, ct));
+        Ok(await _api.GetCitiesAsync(countryId, ct, Request.Cookies["lang"]));
 
     public sealed class AddressInput
     {

@@ -4,8 +4,9 @@ namespace Dotnetable.Application.DTOs;
 public sealed record LocationImportResult(
     int Added,
     int Skipped,
-    IReadOnlyList<string> Errors)
+    IReadOnlyList<string> Errors,
+    int Updated = 0)
 {
-    public int TotalRows => Added + Skipped;
+    public int TotalRows => Added + Skipped + Updated;
     public bool HasErrors => Errors.Count > 0;
 }
