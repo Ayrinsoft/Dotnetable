@@ -141,10 +141,7 @@ public static class PostImportWriter
         {
             if (string.IsNullOrWhiteSpace(code) || code.Equals(language, StringComparison.OrdinalIgnoreCase)) continue;
             if (!HasText(locale)) continue;
-            var translated = From(code.Trim(), locale);
-            // The summary is the primary-language excerpt. Translation blocks do not repeat it.
-            translated.Summary = null;
-            others[code.Trim()] = translated;
+            others[code.Trim()] = From(code.Trim(), locale);
         }
         if (others.Count > 0) file.Translations = others;
         return JsonSerializer.Serialize(file, Options);
@@ -155,7 +152,7 @@ public static class PostImportWriter
         Language = language,
         Title = locale.Title,
         Slug = locale.Slug,
-        Summary = locale.ExcerptText,
+        Summary = string.IsNullOrWhiteSpace(locale.ExcerptText) ? null : locale.ExcerptText,
         MetaTitle = locale.MetaTitle,
         MetaDescription = locale.MetaDescription,
         Keywords = locale.KeywordsText,
@@ -251,6 +248,7 @@ public static class PostImportSample
               "language": "en",
               "title": "Post title",
               "slug": "post-slug-en",
+              "summary": "Short excerpt for the list and the meta description.",
               "meta_title": "SEO title",
               "meta_description": "Search snippet.",
               "keywords": "keyword1, keyword2",
@@ -273,7 +271,7 @@ public static class PostImportSample
         بلوک اصلی، زبان مقاله است. language کد آن زبان است، مثلاً fa. هر زبان دیگر را داخل translations با کلید همان کد بگذار، مثلاً en. هر بلوک این فیلدها را دارد:
         - title
         - slug فقط با حروف انگلیسی کوچک، عدد و خط تیره
-        - summary خلاصهٔ کوتاه. این فیلد را فقط در بلوک زبان اصلی بگذار، نه داخل translations
+        - summary خلاصهٔ کوتاه. این فیلد را در بلوک زبان اصلی و در هر زبان داخل translations بگذار
         - meta_title
         - meta_description حدود ۱۵۰ نویسه
         - keywords واژه‌ها با ویرگول
@@ -300,7 +298,7 @@ public static class PostImportSample
         The root object is the article's main language. language is that language code, for example en. Put every other language in translations, keyed by its code, for example fa. Each block has:
         - title
         - slug, using only lowercase English letters, digits, and hyphens
-        - summary, a short excerpt, on the main language block only. Do not put summary inside translations
+        - summary, a short excerpt, on the main language block and on every language inside translations
         - meta_title
         - meta_description, about 150 characters
         - keywords, separated by commas
