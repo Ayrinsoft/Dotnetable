@@ -1694,7 +1694,7 @@ window.DOCS_API = {
             {
               title: { en: "Tree / home / by slug", fa: "درخت / خانه / با اسلاگ" },
               method: "GET",
-              path: "/api/Pages  ·  /api/Pages/home  ·  /api/Pages/{slug}",
+              path: "/api/Pages  ·  /api/Pages/home  ·  /api/Pages/by-slug/{slug}  ·  /api/Pages/{slug}",
               auth: "website",
               query: [{ name: "lang", desc: { en: "Language", fa: "زبان" } }],
               request: { body: "GET /api/Pages/about-us?lang=fa" },
@@ -2161,8 +2161,8 @@ window.DOCS_API = {
           id: "site-reports",
           title: { en: "Site reports", fa: "گزارش‌های سایت" },
           summary: {
-            en: "Visitor report of a bug, a broken page, wrong content or inappropriate content. Emails the site manager and shows up in Admin → Site Reports. Same captcha and honeypot (`website`) as the contact form.",
-            fa: "گزارش بازدیدکننده از باگ، صفحه خراب، محتوای نادرست یا محتوای نامناسب. به مدیر سایت ایمیل می‌شود و در ادمین → گزارش‌های سایت دیده می‌شود. کپچا و honeypot (`website`) مثل فرم تماس است.",
+            en: "Visitor report of a bug, a broken page, wrong content or inappropriate content. The public footer links to `/Home/Report`. Emails the site manager and shows up in Admin → Site Reports. Same captcha and honeypot (`website`) as the contact form.",
+            fa: "گزارش بازدیدکننده از باگ، صفحه خراب، محتوای نادرست یا محتوای نامناسب. پاورقی سایت به `/Home/Report` لینک می‌دهد. به مدیر سایت ایمیل می‌شود و در ادمین → گزارش‌های سایت دیده می‌شود. کپچا و honeypot (`website`) مثل فرم تماس است.",
           },
           relatedAdmin: ["site-reports"],
           endpoints: [

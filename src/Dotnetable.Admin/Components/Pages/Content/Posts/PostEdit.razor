@@ -158,7 +158,8 @@ else if (_model is not null)
                         <MudSelectItem T="byte" Value="@((byte)3)">@L["posts.archived", "Archived"]</MudSelectItem>
                     </MudSelect>
                     <MudDatePicker @bind-Date="_publishedAt" Label="@L["posts.published_at", "Published at"]" Variant="Variant.Outlined" Class="mb-3" Clearable="true" />
-                    <MudDatePicker @bind-Date="_scheduledAt" Label="@L["posts.scheduled_at", "Scheduled at"]" Variant="Variant.Outlined" Class="mb-3" Clearable="true" />
+                    <MudDatePicker @bind-Date="_scheduledAt" Label="@L["posts.scheduled_at", "Scheduled at"]" Variant="Variant.Outlined" Class="mb-1" Clearable="true" />
+                    <MudText Typo="Typo.caption" Class="d-block mb-3">@L["posts.scheduled_hint", "With status Scheduled, the post goes live on its own when this time is reached."]</MudText>
                     <MudSwitch T="bool" @bind-Value="_model.IsFeatured" Color="Color.Primary" Label="@L["posts.featured", "Featured"]" />
                     <MudSwitch T="bool" @bind-Value="_model.CommentsEnabled" Color="Color.Primary" Label="@L["posts.comments", "Comments enabled"]" />
                     <MudSwitch T="bool" @bind-Value="_model.IsActive" Color="Color.Success" Label="@(_model.IsActive ? L["active", "Active"] : L["inactive", "Inactive"])" />
@@ -1005,7 +1006,7 @@ else if (_model is not null)
         }
 
         var site = await WebsiteService.GetByIdAsync(_model.WebsiteID);
-        var url = ContentPreviewLink.TryBuildUrl(site?.WebsiteAddress, Jwt.SigningKey, ContentPreviewToken.Post, _model.WebsiteID, _model.PostID, StorefrontPaths.Post(_model.Slug));
+        var url = ContentPreviewToken.TryBuildUrl(site?.WebsiteAddress, Jwt.SigningKey, ContentPreviewToken.Post, _model.WebsiteID, _model.PostID, StorefrontPaths.Post(_model.Slug));
         if (url is null)
         {
             Snackbar.Add(L["posts.preview_unavailable", "Set the website address and the signing key before opening a preview."], Severity.Warning);

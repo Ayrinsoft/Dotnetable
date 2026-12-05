@@ -894,6 +894,10 @@ window.DOCS_ADMIN = {
               en: "Link the page from Menus when it should appear in navigation.",
               fa: "اگر باید در ناوبری باشد، از Menus به آن لینک دهید.",
             },
+            {
+              en: "Turn on **Homepage** for the page that should fill the public home. If none is published with that switch, the site uses a published page whose slug is `home`. **Preview on the site** opens the saved page, including a draft, for two hours.",
+              fa: "**صفحهٔ اصلی** را برای صفحه‌ای روشن کنید که باید خانهٔ عمومی را پر کند. اگر هیچ صفحهٔ منتشرشده‌ای این سوئیچ را نداشته باشد، سایت از صفحهٔ منتشرشده با نامک `home` استفاده می‌کند. **پیش‌نمایش در سایت** همان صفحهٔ ذخیره‌شده را، حتی پیش‌نویس، تا دو ساعت باز می‌کند.",
+            },
           ],
           related: ["menus", "redirects", "themes"],
         },
@@ -917,6 +921,10 @@ window.DOCS_ADMIN = {
             {
               en: "Create a post, set taxonomy, body, media, then publish. Open \"SEO / Meta\" to override the meta title/description/keywords for this post — optional, falls back to the title/excerpt when blank.",
               fa: "پست بسازید، طبقه‌بندی، بدنه، مدیا را بگذارید و منتشر کنید. بخش «SEO / Meta» را برای تنظیم عنوان/توضیحات/کلمات کلیدی متای این پست باز کنید — اختیاری است و در صورت خالی بودن به عنوان/خلاصه برمی‌گردد.",
+            },
+            {
+              en: "Status **Scheduled** plus **Scheduled at** publishes the post on its own when that time arrives (about once a minute). Until then it stays off the public site. A map point on the post is drawn on the public post page. **Preview on the site** opens the saved copy, including a draft, for two hours.",
+              fa: "وضعیت **زمان‌بندی‌شده** به همراه **زمان زمان‌بندی** نوشته را با رسیدن آن وقت خودش منتشر می‌کند (حدود هر یک دقیقه). تا آن لحظه در سایت دیده نمی‌شود. نقطهٔ نقشه روی صفحهٔ عمومی نوشته کشیده می‌شود. **پیش‌نمایش در سایت** نسخهٔ ذخیره‌شده را، حتی پیش‌نویس، تا دو ساعت باز می‌کند.",
             },
             {
               en: "Under Photos, add more than one image. The first is the cover and stays `featuredImageUrl`. The public post page shows a slideshow when there is more than one, from the `images` array on the single-post API.",
@@ -1169,6 +1177,10 @@ window.DOCS_ADMIN = {
               en: "Publish/enable the menu so the theme can load it by key/name.",
               fa: "منو را فعال/منتشر کنید تا تم با کلید/نام بارگذاری‌اش کند.",
             },
+            {
+              en: "Leave **URL** empty to use the public slug: `/page/{slug}`, `/Blog/Post/{slug}`, `/Blog/Category/{slug}`, `/Shop/Product/{slug}`, `/Shop/Category/{slug}`, `/Shop/Brand/{slug}`, `/Shop/Vendor/{slug}`. Quizzes stay `/quiz/{id}`. A filled URL is used as typed. The title can be translated; the address is shared.",
+              fa: "**URL** را خالی بگذارید تا نامک عمومی ساخته شود: `/page/{slug}`، `/Blog/Post/{slug}`، `/Blog/Category/{slug}`، `/Shop/Product/{slug}`، `/Shop/Category/{slug}`، `/Shop/Brand/{slug}`، `/Shop/Vendor/{slug}`. آزمون همان `/quiz/{id}` می‌ماند. اگر URL پر باشد همان استفاده می‌شود. عنوان ترجمه می‌شود؛ آدرس برای همهٔ زبان‌ها یکی است.",
+            },
           ],
           related: ["pages", "posts", "slideshows", "advertisements"],
         },
@@ -1188,6 +1200,10 @@ window.DOCS_ADMIN = {
             {
               en: "Create a slideshow, add slides (image, title, link), order them, enable.",
               fa: "اسلایدشو بسازید، اسلاید (تصویر، عنوان، لینک) اضافه کنید، مرتب و فعال کنید.",
+            },
+            {
+              en: "The default theme draws `header_top` under the header, `home_top` and `home_bottom` on the home page, `category_sidebar` on the blog list and the shop sidebar, and `footer_top` above the footer. `[slideshow:ID]` still embeds one slideshow inside a page or post.",
+              fa: "قالب پیش‌فرض `header_top` را زیر سربرگ، `home_top` و `home_bottom` را در خانه، `category_sidebar` را در فهرست بلاگ و نوار کناری فروشگاه، و `footer_top` را بالای پاورقی می‌کشد. `[slideshow:ID]` همچنان یک اسلایدشو را داخل صفحه یا نوشته می‌گذارد.",
             },
           ],
           related: ["media-library", "menus", "advertisements"],
@@ -3564,6 +3580,10 @@ window.DOCS_ADMIN = {
             {
               en: "A new report emails the address stored on the website (**Manager email**) with the Site report template, and also notifies that site's admins in the panel.",
               fa: "گزارش جدید به ایمیل ذخیره‌شده روی وب‌سایت (**ایمیل مدیر**) با قالب Site report می‌رود و به ادمین‌های همان سایت در پنل هم اطلاع می‌دهد.",
+            },
+            {
+              en: "Visitors send a report from **Report a problem** in the public footer (`/Home/Report`). The same captcha as the contact form is required.",
+              fa: "بازدیدکننده از **گزارش مشکل** در پاورقی سایت (`/Home/Report`) می‌فرستد. همان کپچای فرم تماس لازم است.",
             },
           ],
           related: ["contact-messages", "email-templates"],

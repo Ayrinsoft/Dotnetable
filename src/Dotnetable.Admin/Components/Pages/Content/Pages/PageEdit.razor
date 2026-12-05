@@ -340,7 +340,7 @@ else if (_model is not null)
         }
 
         var site = await WebsiteService.GetByIdAsync(_model.WebsiteID);
-        var url = ContentPreviewLink.TryBuildUrl(site?.WebsiteAddress, Jwt.SigningKey, ContentPreviewToken.Page, _model.WebsiteID, _model.PageID, StorefrontPaths.Page(_model.Slug));
+        var url = ContentPreviewToken.TryBuildUrl(site?.WebsiteAddress, Jwt.SigningKey, ContentPreviewToken.Page, _model.WebsiteID, _model.PageID, StorefrontPaths.Page(_model.Slug));
         if (url is null)
         {
             Snackbar.Add(L["pages.preview_unavailable", "Set the website address and the signing key before opening a preview."], Severity.Warning);
