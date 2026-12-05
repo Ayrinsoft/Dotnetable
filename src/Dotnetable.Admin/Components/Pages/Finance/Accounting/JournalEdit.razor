@@ -8,6 +8,7 @@
 @inject AuthenticationStateProvider AuthState
 @inject ISnackbar Snackbar
 @inject IPageLocalizer L
+@using Dotnetable.Application.Financial
 @inject NavigationManager Nav
 
 <DNPageTitle Title=@L["accounting.journal_new", "Journal entry"] />
@@ -47,6 +48,17 @@ else
         </MudGrid>
     </MudPaper>
 
+    <MudPaper Elevation="0" Class="app-card rounded-lg pa-4 mb-3">
+        <MudText Typo="Typo.subtitle2" Class="mb-2">@L["accounting.templates", "Fill two lines from a standard account"]</MudText>
+        <MudStack Row="true" Spacing="2" Class="flex-wrap" AlignItems="AlignItems.End">
+            <MudNumericField T="decimal" @bind-Value="_templateAmount" Label="@L["amount", "Amount"]" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" Style="max-width:180px" />
+            <MudButton Variant="Variant.Outlined" OnClick="@(() => ApplyTemplate("receive"))">@L["accounting.tpl_receive", "Receive"]</MudButton>
+            <MudButton Variant="Variant.Outlined" OnClick="@(() => ApplyTemplate("pay"))">@L["accounting.tpl_pay", "Pay"]</MudButton>
+            <MudButton Variant="Variant.Outlined" OnClick="@(() => ApplyTemplate("transfer"))">@L["accounting.tpl_transfer", "Transfer"]</MudButton>
+        </MudStack>
+        <MudText Typo="Typo.caption" Color="Color.Secondary">@L["accounting.tpl_hint", "Receive: bank in, other income. Pay: operating expense, bank out. Transfer: bank in, cash out. Pick the name; the code is filled in."]</MudText>
+    </MudPaper>
+
     <MudPaper Elevation="0" Class="app-card rounded-lg pa-4">
         <MudSimpleTable Dense="true" Hover="true">
             <thead>
@@ -55,6 +67,7 @@ else
                     <th class="text-end">@L["debit", "Debit"]</th>
                     <th class="text-end">@L["credit", "Credit"]</th>
                     <th>@L["description", "Description"]</th>
+                    <th>@L["accounting.party", "Party"]</th>
                     <th></th>
                 </tr>
             </thead>
@@ -66,7 +79,7 @@ else
                             <MudSelect T="int" @bind-Value="line.AccountId" Variant="Variant.Outlined" Margin="Margin.Dense" Placeholder="@L["account", "Account"]">
                                 @foreach (var a in _accounts)
                                 {
-                                    <MudSelectItem T="int" Value="@a.ChartOfAccountID">@a.Code @a.Name</MudSelectItem>
+                                    <MudSelectItem T="int" Value="@a.ChartOfAccountID">@AccountLabel(a)</MudSelectItem>
                                 }
                             </MudSelect>
                         </td>
@@ -78,6 +91,15 @@ else
                         </td>
                         <td>
                             <MudTextField @bind-Value="line.Note" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                        </td>
+                        <td style="min-width:180px">
+                            <MudSelect T="byte" @bind-Value="line.PartyKind" Variant="Variant.Outlined" Margin="Margin.Dense">
+                                <MudSelectItem T="byte" Value="@((byte)0)">—</MudSelectItem>
+                                <MudSelectItem T="byte" Value="@((byte)JournalPartyKind.Customer)">@L["customer", "Customer"]</MudSelectItem>
+                                <MudSelectItem T="byte" Value="@((byte)JournalPartyKind.Vendor)">@L["vendor", "Vendor"]</MudSelectItem>
+                                <MudSelectItem T="byte" Value="@((byte)JournalPartyKind.Bank)">@L["bank", "Bank"]</MudSelectItem>
+                            </MudSelect>
+                            <MudNumericField T="int" @bind-Value="line.PartyId" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" Label="@L["id", "Id"]" />
                         </td>
                         <td>
                             <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => _lines.Remove(line))" Disabled="_lines.Count <= 2" />
@@ -119,6 +141,7 @@ else
     private DateTime? _date = DateTime.Today;
     private string _currency = "";
     private string? _description;
+    private decimal _templateAmount;
     private List<ChartOfAccount> _accounts = new();
     private List<Currency> _currencies = new();
     private readonly List<Line> _lines = [new(), new()];
@@ -150,7 +173,7 @@ else
             _reportToTax = existing.ReportToTax;
             _lines.Clear();
             foreach (var line in existing.Lines)
-                _lines.Add(new Line { AccountId = line.ChartOfAccountID, Debit = line.Debit, Credit = line.Credit, Note = line.Description });
+                _lines.Add(new Line { AccountId = line.ChartOfAccountID, Debit = line.Debit, Credit = line.Credit, Note = line.Description, PartyKind = line.PartyKind ?? 0, PartyId = line.PartyId ?? 0 });
             if (_lines.Count < 2) _lines.Add(new Line());
         }
         else
@@ -202,6 +225,8 @@ else
                 Debit = l.Debit,
                 Credit = l.Credit,
                 Description = l.Note,
+                PartyKind = l.PartyKind == 0 ? null : l.PartyKind,
+                PartyId = l.PartyId == 0 ? null : l.PartyId,
             }).ToList();
         int id = JournalId;
         if (JournalId > 0)
@@ -243,11 +268,41 @@ else
         Nav.NavigateTo($"/finance/journals/{id}");
     }
 
+    private string AccountLabel(ChartOfAccount account)
+    {
+        var known = GlAccounts.Find(account.Code);
+        return known is GlAccount standard ? standard.Label() : $"{account.Code} {account.Name}";
+    }
+
+    private void ApplyTemplate(string kind)
+    {
+        int Id(GlAccount account) => _accounts.FirstOrDefault(a => a.Code == account.Code())?.ChartOfAccountID ?? 0;
+        var amount = _templateAmount < 0 ? 0 : _templateAmount;
+        _lines.Clear();
+        if (kind == "pay")
+        {
+            _lines.Add(new Line { AccountId = Id(GlAccount.OperatingExpenses), Debit = amount, Note = "Pay" });
+            _lines.Add(new Line { AccountId = Id(GlAccount.Bank), Credit = amount, Note = "Pay" });
+        }
+        else if (kind == "transfer")
+        {
+            _lines.Add(new Line { AccountId = Id(GlAccount.Bank), Debit = amount, Note = "Transfer" });
+            _lines.Add(new Line { AccountId = Id(GlAccount.Cash), Credit = amount, Note = "Transfer" });
+        }
+        else
+        {
+            _lines.Add(new Line { AccountId = Id(GlAccount.Bank), Debit = amount, Note = "Receive" });
+            _lines.Add(new Line { AccountId = Id(GlAccount.OtherIncome), Credit = amount, Note = "Receive" });
+        }
+    }
+
     private sealed class Line
     {
         public int AccountId { get; set; }
         public decimal Debit { get; set; }
         public decimal Credit { get; set; }
         public string? Note { get; set; }
+        public byte PartyKind { get; set; }
+        public int PartyId { get; set; }
     }
 }

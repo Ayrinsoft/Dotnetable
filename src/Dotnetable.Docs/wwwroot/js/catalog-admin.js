@@ -2640,7 +2640,7 @@ window.DOCS_ADMIN = {
                 { en: "**Aggregators:** ZarinPal, Zibal, IDPay, NextPay, Pay.ir, PayPing, plus a generic HTTP gateway.", fa: "**واسط‌ها:** زرین‌پال، زیبال، آیدی‌پی، نکست‌پی، pay.ir، پی‌پینگ، به‌علاوه درگاه HTTP عمومی." },
                 { en: "**Banks:** Saman (SEP REST), Bank Mellat (SOAP on bpm.shaparak.ir), Yapi Kredi (Posnet, TRY / USD / EUR / GBP).", fa: "**بانک‌ها:** سامان (REST سپ)، بانک ملت (SOAP روی bpm.shaparak.ir)، یاپیکردی (Posnet، لیر / دلار / یورو / پوند)." },
                 { en: "**Installments (Iran):** DigiPay (credit type 11), Snapp Pay, Torob Pay. DigiPay sandbox uses the UAT host. Snapp Pay sandbox uses its public staging host. Torob Pay uses cpg.torobpay.com for both.", fa: "**اقساط ایران:** دیجی‌پی (اعتبار نوع ۱۱)، اسنپ‌پی، ترب‌پی. سندباکس دیجی‌پی هاست UAT است. سندباکس اسنپ‌پی هاست عمومی staging است. ترب‌پی برای هر دو cpg.torobpay.com است." },
-                { en: "PayPing expects the major unit. An Iranian shop stores Rial, so PayPing is not multiplied by ten the way a Rial gateway is.", fa: "پی‌پینگ واحد اصلی را می‌خواهد. فروشگاه ایرانی ریال ذخیره می‌کند، پس پی‌پینگ مثل درگاه ریالی در ده ضرب نمی‌شود." },
+                { en: "PayPing bills in toman. An Iranian shop stores Rial, so the rial amount is divided by ten before it is sent. A Rial gateway (ZarinPal and the banks) still receives the rial number.", fa: "پی‌پینگ به تومان صورتحساب می‌دهد. فروشگاه ایرانی ریال ذخیره می‌کند، پس مبلغ ریال قبل از ارسال بر ده تقسیم می‌شود. درگاه ریالی (زرین‌پال و بانک‌ها) همان عدد ریال را می‌گیرد." },
               ],
               callout: {
                 tone: "warn",
@@ -2804,11 +2804,35 @@ window.DOCS_ADMIN = {
               fa: "فهرست Settlements → جزئیات یک تسویه برای طرف، خطوط، مبالغ، اقدامات.",
             },
             {
-              en: "Complete workflow states your finance process defines (draft → confirmed → paid, etc.).",
-              fa: "وضعیت‌های گردش‌کار فرایند مالی خودتان را کامل کنید (پیش‌نویس → تأیید → پرداخت و …).",
+              en: "Finance → Settlement balances groups every linked shop, every seller who defined goods in your warehouse, and every other counterparty. It shows when you last paid them, how much that payment was, and what is still unpaid since then. Settle asks how much of that balance to pay now. Example: you owe shop 1 100,000,000, you pay 80,000,000, and 20,000,000 stays open. The cash posts to accounts payable and the bank. The sale accrual is not posted again. Oldest open documents are closed first.",
+              fa: "مالی → مانده تسویه، هر فروشگاه لینک‌شده، هر فروشنده‌ای که کالا را در انبار شما تعریف کرده، و بقیه طرف‌حساب‌ها را یکجا نشان می‌دهد. آخرین تسویه کی بوده و چقدر بوده، و از آن به بعد چقدر مانده است. موقع تسویه می‌گویید از آن مبلغ چقدر همین الان پرداخت شود. مثلاً به فروشگاه ۱ باید ۱۰۰ میلیون بدهید، ۸۰ میلیون می‌دهید و ۲۰ میلیون برای تسویه بعد می‌ماند. فقط همان مبلغ نقد بدهکار حساب‌های پرداختنی و بستانکار بانک می‌شود. تعهد فروش دوباره ثبت نمی‌شود. سندهای باز از قدیمی‌ترین بسته می‌شوند.",
             },
           ],
-          related: ["vendors", "suppliers", "tax", "bank-accounts"],
+          related: ["vendors", "suppliers", "tax", "bank-accounts", "settlement-balances"],
+        },
+        {
+          id: "settlement-balances",
+          title: { en: "Settlement balances", fa: "مانده تسویه" },
+          adminPath: "/finance/settlements/balances",
+          summary: {
+            en: "What you still owe each linked shop, warehouse seller, or other counterparty, and the last amount you settled.",
+            fa: "مانده هر فروشگاه لینک‌شده، فروشنده انبار، یا طرف دیگر، و مبلغ آخرین تسویه.",
+          },
+          purpose: {
+            en: "One row per counterparty and currency. Last settlement is the last cash payment, not each sale document. Outstanding is everything not yet paid. A partial payment leaves the rest for the next time.",
+            fa: "برای هر طرف و هر ارز یک ردیف. آخرین تسویه یعنی آخرین پرداخت نقد، نه هر سند فروش. مانده هر چیزی است که هنوز پرداخت نشده. اگر بخشی را بدهید بقیه برای دفعه بعد می‌ماند.",
+          },
+          howTo: [
+            {
+              en: "Open Finance → Settlement balances. Read the last date, the last amount, and the outstanding balance.",
+              fa: "مالی → مانده تسویه. تاریخ آخرین تسویه، مبلغ آن، و مانده را بخوانید.",
+            },
+            {
+              en: "Choose Settle, type how much of the outstanding balance you are paying, and the bank reference. The line under the amount says what will be paid and what will remain. Paying the whole balance closes it.",
+              fa: "تسویه را بزنید، بگویید از مانده چقدر را الان می‌دهید، و مرجع بانک را بنویسید. زیر مبلغ نوشته می‌شود چقدر تسویه می‌شود و چقدر می‌ماند. اگر همه مانده را بدهید بسته می‌شود.",
+            },
+          ],
+          related: ["settlements", "vendors", "bank-accounts", "journals"],
         },
         {
           id: "contracts",
@@ -2890,8 +2914,8 @@ window.DOCS_ADMIN = {
               fa: "اگر امسال دوره ندارید اول بسازید: **مالی → دوره‌های مالی → Generate periods**. تاریخی که داخل دوره باز نباشد ذخیره نمی‌شود. دوره بسته فقط برای گزارش است.",
             },
             {
-              en: "If the account does not exist, add it under **Finance → Chart of accounts** (code up to 20 characters, a name, and the type). Expense for a cost, Income for revenue, Asset for cash or bank. Then return here.",
-              fa: "اگر حساب وجود ندارد در **مالی → سرفصل حساب‌ها** بسازید (کد تا ۲۰ نویسه، نام، و نوع). هزینه برای خرج، درآمد برای عایدی، دارایی برای صندوق یا بانک. بعد برگردید به همین صفحه.",
+              en: "Standard accounts are created for you. On a journal line, pick the Persian and English name (Cash, Bank, Sales, gateway fees, and the rest). The code is written for you. Add your own code under **Chart of accounts** only when it is not in that list. **Receive**, **Pay**, and **Transfer** fill both lines from those accounts for one amount.",
+              fa: "حساب‌های ثابت خودشان ساخته می‌شوند. در سطر سند نام فارسی و انگلیسی را انتخاب کنید (صندوق، بانک، فروش، کارمزد درگاه و بقیه). کد را خود سیستم می‌نویسد. کد تازه را در **سرفصل حساب‌ها** فقط وقتی بسازید که در آن فهرست نیست. **دریافت**، **پرداخت** و **انتقال** هر دو سطر را از همان حساب‌ها با یک مبلغ پر می‌کنند.",
             },
             {
               en: "**Finance → Journals → Journal entry** (needs accounting.post). Set the date, the currency, and the description. **Sealed book** stays off for an internal entry. Turn it on only when this posted entry must be in the tax file.",
@@ -3001,10 +3025,39 @@ window.DOCS_ADMIN = {
               fa: "غیرفعال کردن حساب آن را از سطرهای جدید برمی‌دارد. سندی که قبلاً با آن ثبت شده در گزارش می‌ماند.",
             },
           ],
-          related: ["chart-of-accounts", "fiscal-periods", "profit-and-loss", "trial-balance", "contracts", "ledger"],
+          related: ["chart-of-accounts", "fiscal-periods", "profit-and-loss", "trial-balance", "balance-sheet", "product-profit", "contracts", "ledger"],
           keywords: [
             { en: "journal day book sealed tax internal manual expense income", fa: "دفتر روزنامه پلمپ مالیات داخلی هزینه درآمد سند" },
           ],
+        },
+        {
+          id: "balance-sheet",
+          title: { en: "Balance sheet", fa: "ترازنامه" },
+          adminPath: "/finance/reports/balance-sheet",
+          access: { en: "accounting.report", fa: "accounting.report" },
+          summary: {
+            en: "Assets, liabilities, and equity through a date, plus earnings that are not yet closed into retained earnings. Amounts are in the website currency. A journal in another currency is left out when that currency has no rate.",
+            fa: "دارایی، بدهی و سرمایه تا یک تاریخ، به‌اضافه سودی که هنوز به سود انباشته بسته نشده. مبلغ‌ها به ارز سایت است. سندی که ارزش نرخ ندارد در جمع نمی‌آید.",
+          },
+          howTo: [
+            { en: "Open **Finance → Balance sheet**, pick the date, and run. **Sealed book only** keeps internal journals out.", fa: "**مالی → ترازنامه** را باز کنید، تاریخ را بگذارید و اجرا کنید. **فقط دفتر پلمپ** سند داخلی را بیرون می‌گذارد." },
+          ],
+          related: ["journals", "profit-and-loss", "trial-balance", "fiscal-periods"],
+        },
+        {
+          id: "product-profit",
+          title: { en: "Product profit", fa: "سود هر کالا" },
+          adminPath: "/finance/reports/product-profit",
+          access: { en: "accounting.report", fa: "accounting.report" },
+          summary: {
+            en: "Per paid order line: sales, discount, purchase or make cost, allocated shipping, merchant gateway fee, VAT, product profit, and what is left after tax. The same totals group by day, week, or month, with order count and unit count.",
+            fa: "برای هر سطر سفارش پرداخت‌شده: فروش، تخفیف، بهای خرید یا ساخت، سهم پست، کارمزد درگاه که فروشنده داده، ارزش افزوده، سود کالا، و مبلغ باقی‌مانده بعد از مالیات. همان جمع را روز، هفته یا ماه می‌بینید، با تعداد سفارش و تعداد کالا.",
+          },
+          howTo: [
+            { en: "Open **Finance → Product profit**. Choose each product, or by day, week, or month. Excel follows the view you are looking at. Cancelled and refunded orders are not in this report; those stay on the journal.", fa: "**مالی → سود هر کالا**. هر کالا، یا روز، هفته، یا ماه. اکسل همان نمایی است که می‌بینید. سفارش لغوشده و مسترد در این گزارش نیست؛ آن‌ها روی دفتر می‌مانند." },
+            { en: "Profit is net sales minus cost, shipping, and the gateway fee. VAT is a separate column. When the price already includes VAT, left-after-tax does not subtract VAT again.", fa: "سود یعنی فروش خالص منهای بهای تمام‌شده، پست و کارمزد درگاه. ارزش افزوده ستون جداست. اگر قیمت از قبل با مالیات بوده، مبلغ باقی‌مانده مالیات را دوباره کم نمی‌کند." },
+          ],
+          related: ["journals", "orders", "payment-gateways", "profit-and-loss"],
         },
         {
           id: "chart-of-accounts",

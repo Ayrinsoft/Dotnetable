@@ -55,6 +55,7 @@ public partial class AppDbContext
         Protect(modelBuilder.Entity<WebsiteXAccount>().Property(e => e.AccessToken), key);
         Protect(modelBuilder.Entity<WebsiteXAccount>().Property(e => e.AccessTokenSecret), key);
         Protect(modelBuilder.Entity<Website>().Property(e => e.SocialProxyKey)!, key);
+        Protect(modelBuilder.Entity<Website>().Property(e => e.MoadianToken)!, key);
     }
 
     private static void Widen<T>(PropertyBuilder<T> property) => property.Metadata.SetMaxLength(null);

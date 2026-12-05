@@ -7,6 +7,7 @@
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
 @inject IPageLocalizer L
+@using Dotnetable.Application.Financial
 
 <DNPageTitle Title="@(_s is null ? "" : $"S-{_s.SettlementID}")" />
 
@@ -136,6 +137,14 @@ else
                         <MudText Typo="Typo.subtitle2">@L["settlements.gross", "Gross"]</MudText>
                         <MudText Typo="Typo.subtitle2">@_s.TotalAmount.ToString("0.##") @_s.CurrencyCode</MudText>
                     </MudStack>
+                    <MudStack Row="true" Justify="Justify.SpaceBetween">
+                        <MudText>@L["settlements.paid_amount", "Paid"]</MudText>
+                        <MudText>@RecognizedPaid.ToString("0.##") @PayCurrency</MudText>
+                    </MudStack>
+                    <MudStack Row="true" Justify="Justify.SpaceBetween">
+                        <MudText Typo="Typo.subtitle2">@L["settlements.outstanding", "Outstanding"]</MudText>
+                        <MudText Typo="Typo.subtitle2">@Remainder.ToString("0.##") @PayCurrency</MudText>
+                    </MudStack>
                     @if (!string.IsNullOrEmpty(_s.SourceCurrencyCode))
                     {
                         <MudDivider />
@@ -173,7 +182,7 @@ else
                                    CanEdit="_canEdit"
                                    Title="@L["attachments.settlement", "Settlement payment proofs"]" />
 
-            @if (_canEdit && _s.Status != (byte)SettlementStatus.Paid && _s.Status != (byte)SettlementStatus.Cancelled)
+            @if (_canEdit && _s.Status != (byte)SettlementStatus.Paid && _s.Status != (byte)SettlementStatus.Cancelled && Remainder > 0)
             {
                 <MudPaper Elevation="0" Class="app-card rounded-lg pa-4">
                     <MudText Typo="Typo.subtitle1" Class="mb-2">@L["settlements.actions", "Actions"]</MudText>
@@ -188,12 +197,18 @@ else
                                      Label="@L["bank_accounts", "Bank account"]" Variant="Variant.Outlined" Dense="true" Class="mb-2"
                                      Clearable="true" CoerceText="false" />
                     <MudTextField @bind-Value="_paymentRef" Label="@L["settlements.payment_ref", "Payment ref"]" Variant="Variant.Outlined" Dense="true" Class="mb-2" />
+                    <MudNumericField T="decimal" @bind-Value="_payAmount" Min="0" Max="@Remainder" HideSpinButtons="true"
+                                     Label="@L["settlements.pay_amount", "Amount to settle now"]" Variant="Variant.Outlined" Dense="true" Class="mb-2" />
+                    <MudText Typo="Typo.body2" Class="mb-2">@PayPreview</MudText>
                     <MudButton Variant="Variant.Filled" Color="Color.Success" FullWidth="true" Class="mb-2" OnClick="MarkPaidAsync">
-                        @L["settlements.mark_paid", "Mark paid"]
+                        @L["settlements.mark_paid", "Settle this amount"]
                     </MudButton>
-                    <MudButton Variant="Variant.Text" Color="Color.Error" FullWidth="true" OnClick="CancelAsync">
-                        @L["settlements.cancel", "Cancel settlement"]
-                    </MudButton>
+                    @if (_s.PaidAmount <= 0 && _s.Status != (byte)SettlementStatus.PartiallyPaid)
+                    {
+                        <MudButton Variant="Variant.Text" Color="Color.Error" FullWidth="true" OnClick="CancelAsync">
+                            @L["settlements.cancel", "Cancel settlement"]
+                        </MudButton>
+                    }
                 </MudPaper>
             }
         </MudItem>
@@ -209,7 +224,16 @@ else
     private List<BankAccount> _banks = new();
     private BankAccount? _bank;
     private string? _paymentRef;
+    private decimal _payAmount;
     private int? _memberId;
+
+    private decimal RecognizedPaid => _s is null ? 0 : SettlementMoney.RecognizedPaid(_s);
+    private decimal Remainder => _s is null ? 0 : SettlementMoney.Remainder(_s);
+    private string PayCurrency => _s is null ? "" : SettlementMoney.CurrencyOf(_s);
+    private decimal PayNow => _payAmount < 0 ? 0 : (_payAmount > Remainder ? Remainder : _payAmount);
+    private string PayPreview => string.Format(
+        L["settlements.pay_preview", "Outstanding {0}. This payment settles {1}. {2} stays for the next settlement."],
+        Remainder.ToString("0.##"), PayNow.ToString("0.##"), (Remainder - PayNow).ToString("0.##"));
 
     protected override async Task OnInitializedAsync()
     {
@@ -228,6 +252,7 @@ else
     {
         _loading = true;
         _s = await SettlementService.GetByIdAsync(SettlementId);
+        _payAmount = _s is null ? 0 : SettlementMoney.Remainder(_s);
         _loading = false;
     }
 
@@ -250,6 +275,7 @@ else
         SettlementStatus.Open => L["settlements.status.open", "Open"],
         SettlementStatus.Approved => L["settlements.status.approved", "Approved"],
         SettlementStatus.Paid => L["settlements.status.paid", "Paid"],
+        SettlementStatus.PartiallyPaid => L["settlements.status.partial", "Partly settled"],
         SettlementStatus.Cancelled => L["settlements.status.cancelled", "Cancelled"],
         _ => status.ToString(),
     };
@@ -257,6 +283,7 @@ else
     private Color StatusColor(byte status) => ((SettlementStatus)status) switch
     {
         SettlementStatus.Paid => Color.Success,
+        SettlementStatus.PartiallyPaid => Color.Info,
         SettlementStatus.Approved => Color.Info,
         SettlementStatus.Cancelled => Color.Error,
         SettlementStatus.Open => Color.Warning,
@@ -276,12 +303,15 @@ else
 
     private async Task MarkPaidAsync()
     {
-        if (!await SettlementService.MarkPaidAsync(SettlementId, _bank?.BankAccountID, _paymentRef, _memberId))
+        var result = await SettlementService.MarkPaidAsync(SettlementId, _bank?.BankAccountID, _paymentRef, _memberId, _payAmount);
+        if (!result.Success)
         {
-            Snackbar.Add(L["settlements.action_failed", "Action failed."], Severity.Error);
+            Snackbar.Add(result.Error ?? L["settlements.action_failed", "Action failed."], Severity.Error);
             return;
         }
-        Snackbar.Add(L["saved", "Saved."], Severity.Success);
+        Snackbar.Add(string.Format(
+            L["settlements.paid_done", "Settled {0}. {1} remains."],
+            result.PaidAmount.ToString("0.##"), result.OutstandingAfter.ToString("0.##")), Severity.Success);
         await ReloadAsync();
     }
 

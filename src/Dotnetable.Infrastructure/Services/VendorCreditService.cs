@@ -1,4 +1,5 @@
 using Dotnetable.Application.DTOs;
+using Dotnetable.Application.Financial;
 using Dotnetable.Application.Interfaces;
 using Dotnetable.Domain.Entities;
 using Dotnetable.Domain.Enums;
@@ -371,15 +372,15 @@ public class VendorCreditService : IVendorCreditService
                         && itemIds.Contains(t.SourceOrderItemID.Value)
                         && t.SourceType == (byte)VendorCreditSourceType.Sale)
             .ToListAsync(ct);
-        if (sales.Count == 0) return;
 
-        // Avoid double refund.
-        var alreadyRefunded = await _context.VendorCreditTransactions.AsNoTracking()
+        // Avoid double refund of credit. Settlement remainder is still released below.
+        var alreadyRefunded = sales.Count > 0 && await _context.VendorCreditTransactions.AsNoTracking()
             .AnyAsync(t => t.SourceOrderItemID != null
                            && itemIds.Contains(t.SourceOrderItemID.Value)
                            && t.SourceType == (byte)VendorCreditSourceType.Refund, ct);
-        if (alreadyRefunded) return;
 
+        if (sales.Count > 0 && !alreadyRefunded)
+        {
         foreach (var sale in sales)
         {
             var vendor = await _context.Vendors.FirstOrDefaultAsync(v => v.VendorID == sale.VendorID, ct);
@@ -411,8 +412,108 @@ public class VendorCreditService : IVendorCreditService
                     mirror.Status = (byte)OrderStatus.Cancelled;
             }
         }
+        }
 
+        var reversals = await DropUnpaidSettlementRemaindersAsync(_context, order, itemIds, ct);
         await _context.SaveChangesAsync(ct);
+
+        foreach (var reversal in reversals)
+        {
+            try { await _ledger.PostAsync(reversal, ct); }
+            catch { /* ledger optional */ }
+        }
+    }
+
+    /// <summary>
+    /// Drops whatever is still unpaid on settlements of this order.
+    /// A partial payment stays recorded; only the unpaid slice is removed.
+    /// Returns accrual reversals for settlements that actually posted <see cref="FinancialTransactionTypes.VendorSettlement"/>.
+    /// </summary>
+    private static async Task<List<PostFinancialEntryRequest>> DropUnpaidSettlementRemaindersAsync(
+        AppDbContext context, Order order, List<int> itemIds, CancellationToken ct)
+    {
+        var reversals = new List<PostFinancialEntryRequest>();
+        if (itemIds.Count == 0) return reversals;
+
+        var settlementIds = await context.SettlementItems
+            .Where(i => i.OrderItemID != null && itemIds.Contains(i.OrderItemID.Value))
+            .Select(i => i.SettlementID)
+            .Distinct()
+            .ToListAsync(ct);
+        if (settlementIds.Count == 0) return reversals;
+
+        var docs = await context.Settlements
+            .Where(s => settlementIds.Contains(s.SettlementID)
+                        && s.Status != (byte)SettlementStatus.Cancelled
+                        && s.Status != (byte)SettlementStatus.Paid)
+            .ToListAsync(ct);
+
+        foreach (var doc in docs)
+        {
+            var obligation = SettlementMoney.Obligation(doc);
+            var paid = SettlementMoney.RecognizedPaid(doc);
+            var open = obligation - paid;
+            if (open <= SettlementMoney.Tolerance) continue;
+            var bridge = doc.BridgeUsdAmount;
+
+            if (paid <= SettlementMoney.Tolerance)
+            {
+                doc.Status = (byte)SettlementStatus.Cancelled;
+                AppendNote(doc, "Cancelled because the order was cancelled or refunded.");
+            }
+            else
+            {
+                var ratio = obligation <= 0 ? 0 : paid / obligation;
+                doc.SourceNetAmount = SettlementMoney.Round(doc.SourceNetAmount * ratio);
+                doc.SourceTaxAmount = SettlementMoney.Round(doc.SourceTaxAmount * ratio);
+                doc.SourceTotalAmount = paid;
+                doc.NetAmount = SettlementMoney.Round(doc.NetAmount * ratio);
+                doc.TaxAmount = SettlementMoney.Round(doc.TaxAmount * ratio);
+                doc.TotalAmount = SettlementMoney.Round(doc.TotalAmount * ratio);
+                doc.BridgeUsdAmount = SettlementMoney.Round(doc.BridgeUsdAmount * ratio);
+                doc.PaidAmount = paid;
+                doc.Status = (byte)SettlementStatus.Paid;
+                doc.PaidAt ??= DateTime.UtcNow;
+                AppendNote(doc, "Unpaid remainder dropped because the order was cancelled or refunded.");
+            }
+
+            var accrued = await context.FinancialLedgerEntries.AsNoTracking()
+                .Where(e => e.SettlementID == doc.SettlementID && e.IsCurrent
+                            && e.TransactionType == FinancialTransactionTypes.VendorSettlement)
+                .SumAsync(e => (decimal?)e.Amount, ct) ?? 0;
+            var already = await context.FinancialLedgerEntries.AsNoTracking()
+                .Where(e => e.SettlementID == doc.SettlementID && e.IsCurrent
+                            && e.TransactionType == FinancialTransactionTypes.VendorSettlementReversal)
+                .SumAsync(e => (decimal?)e.Amount, ct) ?? 0;
+            var room = accrued - already;
+            if (room <= SettlementMoney.Tolerance) continue;
+            var amount = open < room ? open : room;
+            var usd = obligation > 0 ? SettlementMoney.Round(bridge * amount / obligation) : 0;
+            reversals.Add(new PostFinancialEntryRequest
+            {
+                WebsiteId = doc.WebsiteID,
+                TransactionType = FinancialTransactionTypes.VendorSettlementReversal,
+                Flow = FinancialFlow.Out,
+                Amount = SettlementMoney.Round(amount),
+                AmountUsd = usd,
+                CurrencyCode = SettlementMoney.CurrencyOf(doc),
+                Title = $"Settlement S-{doc.SettlementID} reversed",
+                Description = $"Order {order.OrderNumber} cancelled or refunded",
+                ReportToTax = order.ReportToTax,
+                VendorVisible = true,
+                VendorId = doc.VendorID,
+                OrderId = order.OrderID,
+                SettlementId = doc.SettlementID,
+            });
+        }
+
+        return reversals;
+    }
+
+    private static void AppendNote(Settlement doc, string text)
+    {
+        var next = string.IsNullOrWhiteSpace(doc.Note) ? text : doc.Note.Trim() + " | " + text;
+        doc.Note = next.Length <= 500 ? next : next[..500];
     }
 
     /// <summary>

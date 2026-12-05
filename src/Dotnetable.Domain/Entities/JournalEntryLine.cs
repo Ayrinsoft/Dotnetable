@@ -17,6 +17,12 @@ public partial class JournalEntryLine
 
     public string? Description { get; set; }
 
+    /// <summary>1 customer, 2 vendor, 3 bank. See JournalPartyKind.</summary>
+    public byte? PartyKind { get; set; }
+
+    /// <summary>WebsiteClientID, VendorID, or BankAccountID, matching <see cref="PartyKind"/>.</summary>
+    public int? PartyId { get; set; }
+
     public virtual ChartOfAccount ChartOfAccount { get; set; } = null!;
 
     public virtual JournalEntry JournalEntry { get; set; } = null!;

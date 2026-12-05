@@ -34,106 +34,109 @@ public class ChartOfAccountService : IChartOfAccountService
     public async Task EnsureSeededAsync(int websiteId, CancellationToken ct = default)
     {
         await using var _context = await _contextFactory.CreateDbContextAsync(ct);
+        await EnsureAccountsAsync(_context, websiteId, ct);
+        await EnsurePeriodForDateAsync(_context, websiteId, DateOnly.FromDateTime(DateTime.UtcNow), ct);
+        await _context.SaveChangesAsync(ct);
+    }
 
-        if (await _context.ChartOfAccounts.AnyAsync(a => a.WebsiteID == websiteId, ct))
-            return;
+    public async Task EnsurePeriodForDateAsync(int websiteId, DateOnly date, CancellationToken ct = default)
+    {
+        await using var _context = await _contextFactory.CreateDbContextAsync(ct);
+        await EnsurePeriodForDateAsync(_context, websiteId, date, ct);
+        await _context.SaveChangesAsync(ct);
+    }
 
-        var website = await _context.Websites.AsNoTracking().FirstOrDefaultAsync(w => w.WebsiteID == websiteId, ct);
-        var currency = website?.DefaultCurrencyCode ?? "USD";
-
-        var seed = new (string Code, string Name, GlAccountType Type, int Sort)[]
+    private static async Task EnsureAccountsAsync(AppDbContext context, int websiteId, CancellationToken ct)
+    {
+        var existing = await context.ChartOfAccounts
+            .Where(a => a.WebsiteID == websiteId)
+            .ToListAsync(ct);
+        var byCode = existing.ToDictionary(a => a.Code, StringComparer.OrdinalIgnoreCase);
+        foreach (var account in Enum.GetValues<GlAccount>())
         {
-            ("1100", "Cash", GlAccountType.Asset, 10),
-            ("1200", "Bank", GlAccountType.Asset, 20),
-            ("1300", "Accounts receivable", GlAccountType.Asset, 30),
-            ("1400", "Inventory", GlAccountType.Asset, 40),
-            ("2100", "Accounts payable", GlAccountType.Liability, 50),
-            ("2200", "Tax payable", GlAccountType.Liability, 60),
-            ("2300", "Insurance payable", GlAccountType.Liability, 70),
-            ("2400", "Payroll payable", GlAccountType.Liability, 80),
-            ("3100", "Equity", GlAccountType.Equity, 90),
-            ("3200", "Retained earnings", GlAccountType.Equity, 95),
-            ("4100", "Sales", GlAccountType.Income, 100),
-            ("4200", "Shipping income", GlAccountType.Income, 110),
-            ("4300", "Markup income", GlAccountType.Income, 120),
-            ("4400", "Other income", GlAccountType.Income, 130),
-            ("4500", "Agency contract income", GlAccountType.Income, 135),
-            ("4510", "Agency contract financing income", GlAccountType.Income, 136),
-            ("5100", "Cost of goods sold", GlAccountType.Expense, 140),
-            ("5200", "Payroll expense", GlAccountType.Expense, 150),
-            ("5300", "Employer insurance expense", GlAccountType.Expense, 160),
-            ("5400", "Refunds & discounts", GlAccountType.Expense, 170),
-            ("5500", "Vendor settlements", GlAccountType.Expense, 180),
-            ("5600", "Operating expenses", GlAccountType.Expense, 190),
-            ("5700", "Agency contract cost", GlAccountType.Expense, 195),
-        };
-
-        var byCode = new Dictionary<string, ChartOfAccount>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (code, name, type, sort) in seed)
-        {
-            var acc = new ChartOfAccount
+            if (byCode.ContainsKey(account.Code())) continue;
+            var row = new ChartOfAccount
             {
                 WebsiteID = websiteId,
-                Code = code,
-                Name = name,
-                AccountType = (byte)type,
+                Code = account.Code(),
+                Name = account.NameEn(),
+                AccountType = (byte)account.Type(),
                 IsActive = true,
                 IsSystem = true,
-                SortOrder = sort,
+                SortOrder = account.Sort(),
             };
-            _context.ChartOfAccounts.Add(acc);
-            byCode[code] = acc;
+            context.ChartOfAccounts.Add(row);
+            byCode[account.Code()] = row;
         }
-        await _context.SaveChangesAsync(ct);
+        await context.SaveChangesAsync(ct);
 
-        // Default L1 → L2 maps (debit, credit)
-        void Map(string type, byte? flow, string debit, string credit)
+        var mapped = await context.LedgerAccountMaps.AsNoTracking()
+            .Where(m => m.WebsiteID == websiteId && m.IsActive)
+            .Select(m => m.TransactionType)
+            .ToListAsync(ct);
+        var have = new HashSet<string>(mapped, StringComparer.OrdinalIgnoreCase);
+
+        void Map(string type, byte? flow, GlAccount debit, GlAccount credit)
         {
-            _context.LedgerAccountMaps.Add(new LedgerAccountMap
+            if (have.Contains(type)) return;
+            if (!byCode.TryGetValue(debit.Code(), out var dr) || !byCode.TryGetValue(credit.Code(), out var cr)) return;
+            context.LedgerAccountMaps.Add(new LedgerAccountMap
             {
                 WebsiteID = websiteId,
                 TransactionType = type,
                 Flow = flow,
-                DebitAccountID = byCode[debit].ChartOfAccountID,
-                CreditAccountID = byCode[credit].ChartOfAccountID,
+                DebitAccountID = dr.ChartOfAccountID,
+                CreditAccountID = cr.ChartOfAccountID,
                 IsActive = true,
             });
         }
 
-        Map(FinancialTransactionTypes.CustomerPayment, FinancialFlow.In, "1100", "4100");
-        Map(FinancialTransactionTypes.AdditionalCharge, FinancialFlow.In, "1100", "4400");
-        Map(FinancialTransactionTypes.CustomerRefund, FinancialFlow.Out, "5400", "1100");
-        Map(FinancialTransactionTypes.OrderShipping, FinancialFlow.Component, "1300", "4200");
-        Map(FinancialTransactionTypes.OrderMarkup, FinancialFlow.Component, "1300", "4300");
-        Map(FinancialTransactionTypes.OrderLineRevenue, FinancialFlow.Component, "1300", "4100");
-        Map(FinancialTransactionTypes.OrderLineCost, FinancialFlow.Component, "5100", "1400");
-        Map(FinancialTransactionTypes.InventoryCogs, FinancialFlow.Component, "5100", "1400");
-        Map(FinancialTransactionTypes.InventoryCogsReversal, FinancialFlow.Component, "1400", "5100");
-        Map(FinancialTransactionTypes.OrderLineProfit, FinancialFlow.Component, "1300", "4100");
-        Map(FinancialTransactionTypes.OrderTax, FinancialFlow.Component, "1300", "2200");
-        Map(FinancialTransactionTypes.OrderDiscount, FinancialFlow.Component, "5400", "1300");
-        Map(FinancialTransactionTypes.VendorSettlement, FinancialFlow.Out, "5500", "2100");
-        Map(FinancialTransactionTypes.SettlementPaid, FinancialFlow.Out, "2100", "1200");
-        Map(FinancialTransactionTypes.ReturnShipping, FinancialFlow.Out, "5600", "1100");
-        Map(FinancialTransactionTypes.GatewayFee, FinancialFlow.Out, "5600", "1100");
+        Map(FinancialTransactionTypes.CustomerPayment, FinancialFlow.In, GlAccount.Cash, GlAccount.Sales);
+        Map(FinancialTransactionTypes.AdditionalCharge, FinancialFlow.In, GlAccount.Cash, GlAccount.OtherIncome);
+        Map(FinancialTransactionTypes.CustomerRefund, FinancialFlow.Out, GlAccount.RefundsAndDiscounts, GlAccount.Cash);
+        Map(FinancialTransactionTypes.OrderShipping, FinancialFlow.Component, GlAccount.AccountsReceivable, GlAccount.ShippingIncome);
+        Map(FinancialTransactionTypes.OrderMarkup, FinancialFlow.Component, GlAccount.AccountsReceivable, GlAccount.MarkupIncome);
+        Map(FinancialTransactionTypes.OrderLineRevenue, FinancialFlow.Component, GlAccount.AccountsReceivable, GlAccount.Sales);
+        Map(FinancialTransactionTypes.OrderLineCost, FinancialFlow.Component, GlAccount.Cogs, GlAccount.Inventory);
+        Map(FinancialTransactionTypes.ProductCost, FinancialFlow.Component, GlAccount.Cogs, GlAccount.AccountsPayable);
+        Map(FinancialTransactionTypes.InventoryCogs, FinancialFlow.Component, GlAccount.Cogs, GlAccount.Inventory);
+        Map(FinancialTransactionTypes.InventoryCogsReversal, FinancialFlow.Component, GlAccount.Inventory, GlAccount.Cogs);
+        Map(FinancialTransactionTypes.OrderLineProfit, FinancialFlow.Component, GlAccount.AccountsReceivable, GlAccount.Sales);
+        Map(FinancialTransactionTypes.OrderTax, FinancialFlow.Component, GlAccount.AccountsReceivable, GlAccount.VatPayable);
+        Map(FinancialTransactionTypes.OrderDiscount, FinancialFlow.Component, GlAccount.RefundsAndDiscounts, GlAccount.AccountsReceivable);
+        Map(FinancialTransactionTypes.VendorSettlement, FinancialFlow.Out, GlAccount.VendorSettlements, GlAccount.AccountsPayable);
+        Map(FinancialTransactionTypes.VendorSettlementReversal, FinancialFlow.Out, GlAccount.AccountsPayable, GlAccount.VendorSettlements);
+        Map(FinancialTransactionTypes.SettlementPaid, FinancialFlow.Out, GlAccount.AccountsPayable, GlAccount.Bank);
+        Map(FinancialTransactionTypes.ReturnShipping, FinancialFlow.Out, GlAccount.OperatingExpenses, GlAccount.Cash);
+        Map(FinancialTransactionTypes.GatewayFee, FinancialFlow.Out, GlAccount.GatewayFees, GlAccount.Cash);
+        Map(FinancialTransactionTypes.GatewayFeeReversal, FinancialFlow.In, GlAccount.Cash, GlAccount.GatewayFees);
+        Map(FinancialTransactionTypes.WalletDeposit, FinancialFlow.In, GlAccount.Cash, GlAccount.CustomerDeposits);
+        Map(FinancialTransactionTypes.WalletWithdrawal, FinancialFlow.Out, GlAccount.CustomerDeposits, GlAccount.Cash);
+    }
 
-        // Ensure current open fiscal period for the year
-        var year = DateTime.UtcNow.Year;
-        if (!await _context.FiscalPeriods.AnyAsync(p => p.WebsiteID == websiteId && p.PeriodFrom.Year == year, ct))
+    private static async Task EnsurePeriodForDateAsync(AppDbContext context, int websiteId, DateOnly date, CancellationToken ct)
+    {
+        var covers = await context.FiscalPeriods.AnyAsync(p =>
+            p.WebsiteID == websiteId && p.PeriodFrom <= date && p.PeriodTo >= date, ct);
+        if (covers) return;
+
+        var startMonth = await context.Websites.AsNoTracking()
+            .Where(w => w.WebsiteID == websiteId)
+            .Select(w => w.FiscalYearStartMonth)
+            .FirstOrDefaultAsync(ct);
+        if (startMonth is < 1 or > 12) startMonth = 1;
+        var start = new DateOnly(date.Year, startMonth, 1);
+        if (date < start) start = start.AddYears(-1);
+        var end = start.AddYears(1).AddDays(-1);
+        context.FiscalPeriods.Add(new FiscalPeriod
         {
-            _context.FiscalPeriods.Add(new FiscalPeriod
-            {
-                WebsiteID = websiteId,
-                Name = $"{year}",
-                PeriodFrom = new DateOnly(year, 1, 1),
-                PeriodTo = new DateOnly(year, 12, 31),
-                IsClosed = false,
-                CreatedAt = DateTime.UtcNow,
-            });
-        }
-
-        await _context.SaveChangesAsync(ct);
-        _ = currency; // reserved for multi-currency journals later
+            WebsiteID = websiteId,
+            Name = $"{start:yyyy-MM-dd}",
+            PeriodFrom = start,
+            PeriodTo = end,
+            IsClosed = false,
+            CreatedAt = DateTime.UtcNow,
+        });
     }
 
     public async Task<ChartOfAccount> UpsertAsync(ChartOfAccount account, CancellationToken ct = default)

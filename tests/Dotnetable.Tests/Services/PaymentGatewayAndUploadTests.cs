@@ -46,7 +46,8 @@ public class PaymentGatewayAndUploadTests
     {
         GatewayMoney.ToGatewayAmount(GatewayAmountUnit.Rial, 49_999m, "IRR").Should().Be(49_999);
         GatewayMoney.ToGatewayAmount(GatewayAmountUnit.Rial, 4_999m, "IRT").Should().Be(49_990);
-        GatewayMoney.ToGatewayAmount(GatewayAmountUnit.Major, 49_999m, "IRR").Should().Be(49_999);
+        GatewayMoney.ToGatewayAmount(GatewayAmountUnit.Major, 50_000m, "IRR").Should().Be(5_000);
+        GatewayMoney.FromGatewayAmount(GatewayAmountUnit.Major, 5_000m, "IRR").Should().Be(50_000m);
         GatewayMoney.FromGatewayAmount(GatewayAmountUnit.Rial, 49_990m, "IRT").Should().Be(4_999m);
     }
 

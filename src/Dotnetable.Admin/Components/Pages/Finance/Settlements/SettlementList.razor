@@ -16,6 +16,9 @@
         </MudText>
     </MudStack>
     <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="flex-wrap">
+        <MudButton Variant="Variant.Outlined" Href="/finance/settlements/balances" StartIcon="@Icons.Material.Filled.Savings">
+            @L["settlements.balances", "Balances"]
+        </MudButton>
         <MudButton Variant="Variant.Outlined" Href="/finance/settlements/report" StartIcon="@Icons.Material.Filled.Assessment">
             @L["settlements.fx_report", "FX / cost report"]
         </MudButton>
@@ -127,6 +130,7 @@
         SettlementStatus.Open => L["settlements.status.open", "Open"],
         SettlementStatus.Approved => L["settlements.status.approved", "Approved"],
         SettlementStatus.Paid => L["settlements.status.paid", "Paid"],
+        SettlementStatus.PartiallyPaid => L["settlements.status.partial", "Partly settled"],
         SettlementStatus.Cancelled => L["settlements.status.cancelled", "Cancelled"],
         _ => status.ToString(),
     };
@@ -134,6 +138,7 @@
     private Color StatusColor(byte status) => ((SettlementStatus)status) switch
     {
         SettlementStatus.Paid => Color.Success,
+        SettlementStatus.PartiallyPaid => Color.Info,
         SettlementStatus.Approved => Color.Info,
         SettlementStatus.Cancelled => Color.Error,
         SettlementStatus.Open => Color.Warning,

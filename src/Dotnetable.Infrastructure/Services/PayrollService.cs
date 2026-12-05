@@ -193,7 +193,7 @@ public class PayrollService : IPayrollService
                 .Where(a => a.WebsiteID == run.WebsiteID && a.IsSystem)
                 .ToDictionaryAsync(a => a.Code, a => a.ChartOfAccountID, StringComparer.OrdinalIgnoreCase, ct);
             int A(string c) => codes.GetValueOrDefault(c);
-            var cash = A("1100"); var insPay = A("2300"); var taxPay = A("2200"); var payPay = A("2400");
+            var cash = A("1100"); var insPay = A("2300"); var taxPay = A(GlAccount.PayrollTaxPayable.Code()); var payPay = A("2400");
             var exp = A("5200"); var erExp = A("5300");
             var lines = new List<JournalLineDto>
             {
@@ -201,7 +201,7 @@ public class PayrollService : IPayrollService
                 new() { ChartOfAccountID = erExp, Debit = run.TotalEmployerInsurance, Credit = 0, Description = "Employer insurance" },
                 new() { ChartOfAccountID = cash, Debit = 0, Credit = run.TotalNet, Description = "Net paid" },
                 new() { ChartOfAccountID = insPay, Debit = 0, Credit = run.TotalEmployeeInsurance + run.TotalEmployerInsurance, Description = "Insurance payable" },
-                new() { ChartOfAccountID = taxPay, Debit = 0, Credit = run.TotalIncomeTax, Description = "Tax payable" },
+                new() { ChartOfAccountID = taxPay, Debit = 0, Credit = run.TotalIncomeTax, Description = "Payroll tax payable" },
             };
             // balance residual to payroll payable
             var d = lines.Sum(l => l.Debit); var c = lines.Sum(l => l.Credit);

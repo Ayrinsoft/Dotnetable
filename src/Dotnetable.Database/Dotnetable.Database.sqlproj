@@ -97,6 +97,8 @@
     <Build Include="StockMovements.sql" />
     <Build Include="Settlements.sql" />
     <Build Include="SettlementItems.sql" />
+    <Build Include="SettlementPayments.sql" />
+    <Build Include="SettlementPaymentAllocations.sql" />
     <Build Include="ProductWarningTranslations.sql" />
     <Build Include="ProductWarnings.sql" />
     <Build Include="ProductWarranties.sql" />

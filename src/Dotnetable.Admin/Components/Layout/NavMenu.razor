@@ -462,6 +462,7 @@
                 <AuthorizeView Policy="@RoleKeys.SettlementsView" Context="stl">
                     <MudNavLink Href="/finance/ledger" Icon="@Icons.Material.Filled.AccountBalanceWallet">@L["ledger", "Financial ledger"]</MudNavLink>
                     <MudNavLink Href="/finance/settlements" Icon="@Icons.Material.Filled.Handshake">@L["settlements", "Settlements"]</MudNavLink>
+                    <MudNavLink Href="/finance/settlements/balances" Icon="@Icons.Material.Filled.Savings">@L["settlements.balances", "Settlement balances"]</MudNavLink>
                     <MudNavLink Href="/finance/settlements/report" Icon="@Icons.Material.Filled.Assessment">@L["settlements.fx_report", "FX / cost report"]</MudNavLink>
                 </AuthorizeView>
                 <AuthorizeView Policy="@RoleKeys.AccountingView" Context="acc">
@@ -474,6 +475,8 @@
                 <AuthorizeView Policy="@RoleKeys.AccountingReport" Context="accr">
                     <MudNavLink Href="/finance/reports/trial-balance" Icon="@Icons.Material.Filled.TableChart">@L["accounting.trial_balance", "Trial balance"]</MudNavLink>
                     <MudNavLink Href="/finance/reports/pnl" Icon="@Icons.Material.Filled.ShowChart">@L["accounting.pnl", "Profit & loss"]</MudNavLink>
+                    <MudNavLink Href="/finance/reports/balance-sheet" Icon="@Icons.Material.Filled.AccountBalance">@L["accounting.balance_sheet", "Balance sheet"]</MudNavLink>
+                    <MudNavLink Href="/finance/reports/product-profit" Icon="@Icons.Material.Filled.Inventory">@L["accounting.product_profit", "Product profit"]</MudNavLink>
                     <MudNavLink Href="/finance/reports/tax-recon" Icon="@Icons.Material.Filled.CompareArrows">@L["accounting.tax_recon", "Tax reconciliation"]</MudNavLink>
                 </AuthorizeView>
                 <AuthorizeView Policy="@RoleKeys.BankAccountsView" Context="bnk">

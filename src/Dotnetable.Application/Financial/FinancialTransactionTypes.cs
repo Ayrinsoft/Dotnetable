@@ -9,6 +9,14 @@ public static class FinancialTransactionTypes
     public const string CustomerPayment = "CustomerPayment";
     /// <summary>Fee a payment gateway withheld. Cash out and an operating expense of the sale when the payment has an order.</summary>
     public const string GatewayFee = "GatewayFee";
+    /// <summary>Full refund of a payment whose gateway returned the fee. Reverses <see cref="GatewayFee"/>.</summary>
+    public const string GatewayFeeReversal = "GatewayFeeReversal";
+    /// <summary>Product cost when no warehouse issue has been posted. Dr COGS, Cr accounts payable. Replaced by <see cref="InventoryCogs"/>.</summary>
+    public const string ProductCost = "ProductCost";
+    /// <summary>Customer wallet top-up. Dr cash, Cr customer deposits.</summary>
+    public const string WalletDeposit = "WalletDeposit";
+    /// <summary>Customer wallet paid out. Dr customer deposits, Cr cash.</summary>
+    public const string WalletWithdrawal = "WalletWithdrawal";
     public const string CustomerRefund = "CustomerRefund";
     public const string AdditionalCharge = "AdditionalCharge";
     public const string OrderShipping = "OrderShipping";
@@ -23,6 +31,8 @@ public static class FinancialTransactionTypes
     /// <summary>GL reverse of <see cref="InventoryCogs"/> when a return is posted sellable (Dr Inventory · Cr COGS).</summary>
     public const string InventoryCogsReversal = "InventoryCogsReversal";
     public const string VendorSettlement = "VendorSettlement";
+    /// <summary>Unpaid vendor accrual dropped because the order was cancelled or refunded. Dr accounts payable, Cr vendor settlements.</summary>
+    public const string VendorSettlementReversal = "VendorSettlementReversal";
     public const string VendorCreditGrant = "VendorCreditGrant";
     public const string VendorCreditSale = "VendorCreditSale";
     public const string VendorCreditRefund = "VendorCreditRefund";

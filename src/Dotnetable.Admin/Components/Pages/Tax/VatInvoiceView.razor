@@ -1,6 +1,10 @@
 @page "/sales/tax/invoices/{InvoiceId:int}"
 @attribute [Authorize(Policy = RoleKeys.TaxView)]
+@using Dotnetable.Application.Financial
 @inject IVatInvoiceService Invoices
+@inject IMoadianService Moadian
+@inject AuthenticationStateProvider AuthState
+@inject ISnackbar Snackbar
 @inject NavigationManager Nav
 @inject IPageLocalizer L
 @inject IJSRuntime Js
@@ -26,6 +30,42 @@ else
             </MudButton>
         </MudStack>
     </div>
+
+    @if (_doc.Direction != "received")
+    {
+        <MudPaper Elevation="0" Class="app-card rounded-lg pa-4 mb-3 no-print">
+            <MudText Typo="Typo.subtitle1">@L["moadian.title", "Moadian"]</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
+                @L["moadian.hint", "Download the invoice file, or send it when this website has a Moadian address and token. Accepted is set only after the provider says so."]
+                @MoadianStatuses.Name(_doc.MoadianStatus)
+                @if (!string.IsNullOrWhiteSpace(_doc.MoadianReference))
+                {
+                    <span> · @_doc.MoadianReference</span>
+                }
+                @if (!string.IsNullOrWhiteSpace(_doc.MoadianLastError))
+                {
+                    <span> · @_doc.MoadianLastError</span>
+                }
+            </MudText>
+            <MudStack Row="true" Spacing="2" Class="flex-wrap mb-2">
+                <MudButton Variant="Variant.Outlined" OnClick="ExportMoadianAsync">@L["moadian.export", "Download JSON"]</MudButton>
+                @if (_canSend)
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="SubmitMoadianAsync">@L["moadian.submit", "Send"]</MudButton>
+                    <MudButton Variant="Variant.Outlined" Disabled="_busy" OnClick="InquiryMoadianAsync">@L["moadian.inquiry", "Ask for the result"]</MudButton>
+                }
+            </MudStack>
+            @if (_canSend)
+            {
+                <MudGrid Spacing="2">
+                    <MudItem xs="12" md="3"><MudTextField @bind-Value="_fiscalId" Label="@L["moadian.fiscal", "Fiscal id"]" Variant="Variant.Outlined" MaxLength="22" /></MudItem>
+                    <MudItem xs="12" md="5"><MudTextField @bind-Value="_apiBase" Label="@L["moadian.address", "API address"]" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="12" md="4"><MudTextField @bind-Value="_token" Label="@(_hasToken ? L["moadian.token_set", "Token (leave blank to keep)"] : L["moadian.token", "Token"])" Variant="Variant.Outlined" InputType="InputType.Password" /></MudItem>
+                </MudGrid>
+                <MudButton Class="mt-2" Variant="Variant.Text" Disabled="_busy" OnClick="SaveConnectionAsync">@L["save", "Save connection"]</MudButton>
+            }
+        </MudPaper>
+    }
 
     <MudPaper Elevation="0" Class="app-card rounded-lg pa-4" id="vat-invoice-print">
         <header class="print-doc-header">
@@ -136,16 +176,71 @@ else
 
 @code {
     [Parameter] public int InvoiceId { get; set; }
-    private bool _loading = true;
+    private bool _loading = true, _canSend, _busy, _hasToken;
     private VatInvoiceDto? _doc;
+    private string? _fiscalId, _apiBase, _token;
 
     protected override async Task OnInitializedAsync()
     {
         await L.EnsureLoadedAsync();
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        _canSend = AdminPolicies.Allows(user, RoleKeys.TaxEdit);
         _doc = await Invoices.GetAsync(InvoiceId);
+        if (_doc is not null && _canSend)
+        {
+            var connection = await Moadian.GetConnectionAsync(_doc.WebsiteId);
+            _fiscalId = connection.FiscalId;
+            _apiBase = connection.ApiBase;
+            _hasToken = connection.HasToken;
+        }
         _loading = false;
     }
 
     private async Task PrintAsync() =>
         await Js.InvokeVoidAsync("dotnetablePrint.printElement", "vat-invoice-print", _doc?.InvoiceNumber ?? "invoice");
+
+    private async Task ReloadAsync() => _doc = await Invoices.GetAsync(InvoiceId);
+
+    private async Task ExportMoadianAsync()
+    {
+        var (json, error) = await Moadian.ExportAsync(InvoiceId);
+        if (json is null)
+        {
+            Snackbar.Add(error ?? L["save_failed", "Failed"], Severity.Warning);
+            return;
+        }
+        var b64 = Convert.ToBase64String(global::System.Text.Encoding.UTF8.GetBytes(json));
+        await Js.InvokeVoidAsync("eval",
+            $"var a=document.createElement('a');a.href='data:application/json;base64,{b64}';a.download='moadian-{InvoiceId}.json';a.click();");
+        await ReloadAsync();
+    }
+
+    private async Task SubmitMoadianAsync()
+    {
+        _busy = true;
+        var (ok, error) = await Moadian.SubmitAsync(InvoiceId);
+        _busy = false;
+        Snackbar.Add(ok ? L["moadian.sent", "Sent. It is not accepted until the provider says so."] : error ?? L["save_failed", "Failed"], ok ? Severity.Success : Severity.Warning);
+        await ReloadAsync();
+    }
+
+    private async Task InquiryMoadianAsync()
+    {
+        _busy = true;
+        var (ok, error) = await Moadian.InquiryAsync(InvoiceId);
+        _busy = false;
+        Snackbar.Add(ok ? L["saved", "Saved."] : error ?? L["save_failed", "Failed"], ok ? Severity.Success : Severity.Warning);
+        await ReloadAsync();
+    }
+
+    private async Task SaveConnectionAsync()
+    {
+        if (_doc is null) return;
+        _busy = true;
+        await Moadian.SaveConnectionAsync(_doc.WebsiteId, _fiscalId, _apiBase, _token);
+        _busy = false;
+        _token = "";
+        _hasToken = true;
+        Snackbar.Add(L["saved", "Saved."], Severity.Success);
+    }
 }

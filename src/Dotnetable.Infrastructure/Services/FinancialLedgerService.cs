@@ -14,11 +14,17 @@ public class FinancialLedgerService : IFinancialLedgerService
     // flight and otherwise opens a short-lived context, so nothing is shared across a circuit.
     private readonly IDbContextFactory<AppDbContext> _contextFactory;
     private readonly IGlProjector _gl;
+    private readonly IJournalService? _journals;
+    private readonly IChartOfAccountService? _coa;
 
-    public FinancialLedgerService(IDbContextFactory<AppDbContext> contextFactory, IGlProjector gl)
+    public FinancialLedgerService(
+        IDbContextFactory<AppDbContext> contextFactory, IGlProjector gl,
+        IJournalService? journals = null, IChartOfAccountService? coa = null)
     {
         _contextFactory = contextFactory;
         _gl = gl;
+        _journals = journals;
+        _coa = coa;
     }
 
     public async Task<PagedResult<FinancialLedgerEntryDto>> GetPagedAsync(
@@ -221,6 +227,7 @@ public class FinancialLedgerService : IFinancialLedgerService
             .ToListAsync(ct);
 
         // If we already have a matching payment posting for this payment id, skip re-post of payment only.
+        var oldGroups = existing.Select(e => e.EventGroupId).Distinct().ToList();
         var groupId = Guid.NewGuid();
         var nowLocal = DateTime.Now;
         if (order.PaidAt is DateTime paidAt)
@@ -337,8 +344,12 @@ public class FinancialLedgerService : IFinancialLedgerService
         }
 
         await _context.SaveChangesAsync(ct);
+        try { await ReverseSupersededJournalsAsync(order.WebsiteID, oldGroups, memberId, ct); }
+        catch { /* a closed period must not block the new receipt */ }
         try { await _gl.ProjectEventGroupAsync(order.WebsiteID, groupId, ct); }
         catch { /* never break commercial flows */ }
+        try { await SyncProductCostJournalAsync(order.OrderID, memberId, warehouseTakesOver: false, ct); }
+        catch { /* cost estimate is secondary to the receipt */ }
     }
 
     public async Task PostGatewayFeeAsync(int paymentId, CancellationToken ct = default)
@@ -387,6 +398,16 @@ public class FinancialLedgerService : IFinancialLedgerService
             ? Math.Round(amount * (payment.AmountUsd / payment.Amount), 4)
             : amount;
 
+        var refundRow = await _context.PaymentRefunds.AsNoTracking()
+            .Where(r => r.PaymentID == paymentId)
+            .OrderByDescending(r => r.PaymentRefundID)
+            .FirstOrDefaultAsync(ct);
+        var asset = refundRow?.ClientWalletTransactionID is not null ? "wallet"
+            : refundRow?.BankAccountID is not null ? "bank"
+            : "cash";
+        var meta = "{\"asset\":\"" + asset + "\"}";
+        var groupId = Guid.NewGuid();
+
         await PostAsync(new PostFinancialEntryRequest
         {
             WebsiteId = order.WebsiteID,
@@ -403,7 +424,44 @@ public class FinancialLedgerService : IFinancialLedgerService
             PaymentId = paymentId,
             WebsiteClientId = order.WebsiteClientID,
             MemberId = memberId,
+            EventGroupId = groupId,
+            MetaJson = meta,
+            SkipGlProjection = true,
         }, ct);
+
+        // A full refund treats the merchant fee as returned by the gateway. A partial refund keeps it.
+        if (payment is not null
+            && amount >= payment.Amount
+            && payment.GatewayFeeOnMerchant
+            && payment.GatewayFee > 0)
+        {
+            var feeUsd = payment.Amount > 0
+                ? Math.Round(payment.GatewayFee * (payment.AmountUsd / payment.Amount), 4)
+                : payment.GatewayFee;
+            await PostAsync(new PostFinancialEntryRequest
+            {
+                WebsiteId = order.WebsiteID,
+                TransactionType = FinancialTransactionTypes.GatewayFeeReversal,
+                Flow = FinancialFlow.In,
+                Amount = payment.GatewayFee,
+                AmountUsd = feeUsd,
+                CurrencyCode = order.CurrencyCode,
+                Title = $"Gateway fee returned for order {order.OrderNumber}",
+                Description = note,
+                ReportToTax = order.ReportToTax,
+                VendorVisible = false,
+                OrderId = orderId,
+                PaymentId = paymentId,
+                WebsiteClientId = order.WebsiteClientID,
+                MemberId = memberId,
+                EventGroupId = groupId,
+                MetaJson = meta,
+                SkipGlProjection = true,
+            }, ct);
+        }
+
+        try { await _gl.ProjectEventGroupAsync(order.WebsiteID, groupId, ct); }
+        catch { /* never break commercial flows */ }
     }
 
     public async Task PostCustomerReturnImpactAsync(
@@ -518,11 +576,14 @@ public class FinancialLedgerService : IFinancialLedgerService
         var sourceKey = stockDocumentId is int docId
             ? $"STOCK-COGS:{docId}"
             : $"STOCK-COGS:ORD:{orderId}";
-        if (await _context.FinancialLedgerEntries.AnyAsync(
+        var already = await _context.FinancialLedgerEntries.AnyAsync(
                 e => e.WebsiteID == order.WebsiteID && e.IsCurrent
                      && e.TransactionType == FinancialTransactionTypes.InventoryCogs
-                     && e.MetaJson != null && e.MetaJson.Contains(sourceKey), ct))
-            return;
+                     && e.MetaJson != null && e.MetaJson.Contains(sourceKey), ct);
+        if (already) return;
+
+        try { await SyncProductCostJournalAsync(orderId, memberId, warehouseTakesOver: true, ct); }
+        catch { /* the warehouse cost is the one that must post */ }
 
         decimal totalLocal = 0, totalUsd = 0;
         foreach (var item in order.OrderItems)
@@ -808,14 +869,110 @@ public class FinancialLedgerService : IFinancialLedgerService
         });
     }
 
-    private static decimal ResolveCostLocal(OrderItem item)
+    private static decimal ResolveCostLocal(OrderItem item) =>
+        ProductCost.Local(item.UnitCost, item.UnitCostUsd, item.UnitPrice, item.UnitPriceUsd, item.CatalogUnitPrice);
+
+    public async Task PostWalletLiabilityAsync(
+        int websiteId, decimal amount, string currencyCode, bool incoming,
+        int? memberId, string? note, string sourceKey, CancellationToken ct = default)
     {
-        if (item.UnitCostUsd <= 0) return 0;
-        if (item.UnitPriceUsd > 0 && item.UnitPrice > 0)
-            return item.UnitCostUsd * (item.UnitPrice / item.UnitPriceUsd);
-        if (item.CatalogUnitPrice > 0 && item.UnitPriceUsd > 0)
-            return item.UnitCostUsd * (item.CatalogUnitPrice / Math.Max(item.UnitPriceUsd, 0.0001m));
-        return item.UnitCostUsd;
+        if (amount <= 0 || string.IsNullOrWhiteSpace(sourceKey)) return;
+        await using var lease = await DbLease.OpenAsync(_contextFactory, ct);
+        var context = lease.Context;
+        if (await context.FinancialLedgerEntries.AnyAsync(
+                e => e.WebsiteID == websiteId && e.IsCurrent && e.MetaJson != null && e.MetaJson.Contains(sourceKey), ct))
+            return;
+
+        await PostAsync(new PostFinancialEntryRequest
+        {
+            WebsiteId = websiteId,
+            TransactionType = incoming ? FinancialTransactionTypes.WalletDeposit : FinancialTransactionTypes.WalletWithdrawal,
+            Flow = incoming ? FinancialFlow.In : FinancialFlow.Out,
+            Amount = amount,
+            AmountUsd = amount,
+            CurrencyCode = string.IsNullOrWhiteSpace(currencyCode) ? "USD" : currencyCode,
+            Title = incoming ? "Wallet top-up" : "Wallet withdrawal",
+            Description = note,
+            ReportToTax = true,
+            VendorVisible = false,
+            MemberId = memberId,
+            MetaJson = "{\"sourceKey\":\"" + sourceKey + "\"}",
+        }, ct);
+    }
+
+    private async Task ReverseSupersededJournalsAsync(int websiteId, IReadOnlyList<Guid> oldGroups, int? memberId, CancellationToken ct)
+    {
+        if (_journals is null || oldGroups.Count == 0) return;
+        var keys = oldGroups.Select(g => $"L1:{g:N}").ToList();
+        await using var context = await _contextFactory.CreateDbContextAsync(ct);
+        var ids = await context.JournalEntries.AsNoTracking()
+            .Where(j => j.WebsiteID == websiteId && j.SourceKey != null && keys.Contains(j.SourceKey) && j.IsPosted && !j.IsReversed)
+            .Select(j => j.JournalEntryID)
+            .ToListAsync(ct);
+        foreach (var id in ids)
+            await _journals.ReverseAsync(id, memberId, "Superseded by a new order breakdown", ct);
+    }
+
+    private async Task SyncProductCostJournalAsync(int orderId, int? memberId, bool warehouseTakesOver, CancellationToken ct)
+    {
+        if (_journals is null || _coa is null) return;
+        await using var context = await _contextFactory.CreateDbContextAsync(ct);
+        var order = await context.Orders.Include(o => o.OrderItems).FirstOrDefaultAsync(o => o.OrderID == orderId, ct);
+        if (order is null) return;
+
+        var prefix = $"ORDER-COST:{orderId}";
+        var open = await context.JournalEntries.Include(j => j.JournalEntryLines)
+            .Where(j => j.WebsiteID == order.WebsiteID && j.IsPosted && !j.IsReversed
+                        && j.SourceKey != null && j.SourceKey.StartsWith(prefix))
+            .ToListAsync(ct);
+
+        var hasWarehouse = warehouseTakesOver || await context.FinancialLedgerEntries.AnyAsync(
+            e => e.OrderID == orderId && e.IsCurrent && e.TransactionType == FinancialTransactionTypes.InventoryCogs, ct);
+
+        decimal cost = 0;
+        if (!hasWarehouse)
+        {
+            foreach (var item in order.OrderItems)
+            {
+                var qty = item.Quantity <= 0 ? 1 : item.Quantity;
+                var unit = ResolveCostLocal(item);
+                if (unit > 0) cost += unit * qty;
+            }
+        }
+
+        var current = open.FirstOrDefault();
+        var currentDebit = current?.JournalEntryLines.Sum(l => l.Debit) ?? 0;
+        if (!hasWarehouse && current is not null && cost > 0 && Math.Abs(currentDebit - cost) < 0.0001m)
+            return;
+
+        foreach (var journal in open)
+            await _journals.ReverseAsync(journal.JournalEntryID, memberId, "Product cost replaced", ct);
+        if (cost <= 0) return;
+
+        var when = order.PaidAt ?? order.CreatedAt;
+        var date = DateOnly.FromDateTime(when);
+        await _coa.EnsureSeededAsync(order.WebsiteID, ct);
+        await _coa.EnsurePeriodForDateAsync(order.WebsiteID, date, ct);
+        var accounts = await context.ChartOfAccounts.AsNoTracking()
+            .Where(a => a.WebsiteID == order.WebsiteID && a.IsSystem)
+            .ToDictionaryAsync(a => a.Code, a => a.ChartOfAccountID, StringComparer.OrdinalIgnoreCase, ct);
+        if (!accounts.TryGetValue(GlAccount.Cogs.Code(), out var cogs) || cogs == 0) return;
+        if (!accounts.TryGetValue(GlAccount.AccountsPayable.Code(), out var ap) || ap == 0) return;
+
+        var key = prefix;
+        if (await context.JournalEntries.AnyAsync(j => j.WebsiteID == order.WebsiteID && j.SourceKey == key, ct))
+            key = $"{prefix}:{DateTime.UtcNow:yyyyMMddHHmmssfff}";
+
+        var lines = new List<JournalLineDto>
+        {
+            new() { ChartOfAccountID = cogs, Debit = cost, Credit = 0, Description = "Product cost" },
+            new() { ChartOfAccountID = ap, Debit = 0, Credit = cost, Description = "Product cost payable" },
+        };
+        var (ok, _, entry) = await _journals.CreateDraftAsync(
+            order.WebsiteID, date, $"Product cost {order.OrderNumber}", order.CurrencyCode, order.ReportToTax, lines, memberId,
+            "OrderCost", key, ct);
+        if (ok && entry is not null)
+            await _journals.PostAsync(entry.JournalEntryID, memberId, ct);
     }
 
     private static IQueryable<FinancialLedgerEntry> ApplyFilter(

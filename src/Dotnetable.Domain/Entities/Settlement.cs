@@ -68,6 +68,9 @@ public partial class Settlement
 
     public DateTime? PaidAt { get; set; }
 
+    /// <summary>Cash already applied, in the source currency (or the destination total when no source total was stored).</summary>
+    public decimal PaidAmount { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public virtual Member? ApprovedByMember { get; set; }
@@ -81,6 +84,8 @@ public partial class Settlement
     public virtual Currency? SourceCurrency { get; set; }
 
     public virtual ICollection<SettlementItem> SettlementItems { get; set; } = new List<SettlementItem>();
+
+    public virtual ICollection<SettlementPaymentAllocation> PaymentAllocations { get; set; } = new List<SettlementPaymentAllocation>();
 
     public virtual Supplier? Supplier { get; set; }
 

@@ -70,7 +70,7 @@ public class JournalService : IJournalService
         if (period.Error is not null) return (false, period.Error, null);
         var periodId = period.Id;
 
-        var seq = await _context.JournalEntries.CountAsync(j => j.WebsiteID == websiteId, ct) + 1;
+        var seq = await NextNumberAsync(_context, websiteId, entryDate, ct);
         var entry = new JournalEntry
         {
             WebsiteID = websiteId,
@@ -94,6 +94,8 @@ public class JournalService : IJournalService
                 Debit = Round(line.Debit),
                 Credit = Round(line.Credit),
                 Description = Clip(line.Description, 300),
+                PartyKind = line.PartyKind,
+                PartyId = line.PartyId,
             });
         }
         _context.JournalEntries.Add(entry);
@@ -140,6 +142,8 @@ public class JournalService : IJournalService
                 Debit = Round(line.Debit),
                 Credit = Round(line.Credit),
                 Description = Clip(line.Description, 300),
+                PartyKind = line.PartyKind,
+                PartyId = line.PartyId,
             });
         }
         await _context.SaveChangesAsync(ct);
@@ -192,6 +196,8 @@ public class JournalService : IJournalService
             Debit = l.Credit,
             Credit = l.Debit,
             Description = l.Description,
+            PartyKind = l.PartyKind,
+            PartyId = l.PartyId,
         }).ToList();
 
         var (ok, err, rev) = await CreateDraftAsync(
@@ -201,6 +207,13 @@ public class JournalService : IJournalService
             "Reversal", $"REV:{original.JournalEntryID}", ct);
         if (!ok || rev is null) return (false, err, null);
 
+        // CreateDraft saves on its own context, so the caller's copy of the reversal is detached.
+        await using (var link = await _contextFactory.CreateDbContextAsync(ct))
+        {
+            var saved = await link.JournalEntries.FirstAsync(j => j.JournalEntryID == rev.JournalEntryID, ct);
+            saved.ReversesJournalEntryID = original.JournalEntryID;
+            await link.SaveChangesAsync(ct);
+        }
         rev.ReversesJournalEntryID = original.JournalEntryID;
         original.IsReversed = true;
         await _context.SaveChangesAsync(ct);
@@ -255,6 +268,23 @@ public class JournalService : IJournalService
 
     private static decimal Round(decimal value) => Math.Round(value, 4, MidpointRounding.AwayFromZero);
 
+    private static async Task<int> NextNumberAsync(AppDbContext context, int websiteId, DateOnly entryDate, CancellationToken ct)
+    {
+        var prefix = $"JE-{entryDate:yyyyMM}-";
+        var numbers = await context.JournalEntries.AsNoTracking()
+            .Where(j => j.WebsiteID == websiteId && j.EntryNumber.StartsWith(prefix))
+            .Select(j => j.EntryNumber)
+            .ToListAsync(ct);
+        var seq = 0;
+        foreach (var number in numbers)
+        {
+            var tail = number.Length > prefix.Length ? number[prefix.Length..] : "";
+            if (int.TryParse(tail, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var parsed) && parsed > seq)
+                seq = parsed;
+        }
+        return seq + 1;
+    }
+
     private static JournalEntryDto MapDto(JournalEntry j)
     {
         var lines = j.JournalEntryLines.Select(l => new JournalLineDto
@@ -265,6 +295,8 @@ public class JournalService : IJournalService
             Debit = l.Debit,
             Credit = l.Credit,
             Description = l.Description,
+            PartyKind = l.PartyKind,
+            PartyId = l.PartyId,
         }).ToList();
         return new JournalEntryDto
         {

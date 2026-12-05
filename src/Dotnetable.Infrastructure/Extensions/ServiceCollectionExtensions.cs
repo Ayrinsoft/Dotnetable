@@ -196,6 +196,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IChartOfAccountService, ChartOfAccountService>();
         services.AddScoped<IJournalService, JournalService>();
         services.AddScoped<IAccountingReportService, AccountingReportService>();
+        services.AddScoped<IProductProfitService, ProductProfitService>();
+        services.AddScoped<IMoadianService, MoadianService>();
         services.AddScoped<IGlProjector, GlProjector>();
         services.AddScoped<IFiscalPeriodService, FiscalPeriodService>();
         services.AddScoped<IWarehouseService, WarehouseService>();

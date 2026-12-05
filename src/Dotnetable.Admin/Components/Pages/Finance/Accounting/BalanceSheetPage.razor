@@ -1,0 +1,131 @@
+@page "/finance/reports/balance-sheet"
+@attribute [Authorize(Policy = RoleKeys.AccountingReport)]
+@inject IAccountingReportService Reports
+@inject IWebsiteService WebsiteService
+@inject AuthenticationStateProvider AuthState
+@inject IPageLocalizer L
+@inject IJSRuntime Js
+
+<DNPageTitle Title=@L["accounting.balance_sheet", "Balance sheet"] />
+
+<MudStack Row="true" Justify="Justify.SpaceBetween" Class="mb-4 flex-wrap gap-2">
+    <MudStack Spacing="0">
+        <MudText Typo="Typo.h5" Class="fw-bold">@L["accounting.balance_sheet", "Balance sheet"]</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">@L["accounting.bs_hint", "Assets, liabilities, and equity through a date. Current earnings is income minus expenses that have not been closed into retained earnings."]</MudText>
+    </MudStack>
+    @if (_isMaster)
+    {
+        <WebsiteSelector Value="_websiteId" ValueChanged="OnWebsite" Websites="_websites" Label="@L["website", "Website"]" Dense="true" Style="min-width:180px" />
+    }
+</MudStack>
+
+<MudPaper Elevation="0" Class="app-card rounded-lg pa-4 mb-3">
+    <MudGrid Spacing="2" Class="dn-filter-bar">
+        <MudItem xs="12" sm="6" md="3"><MudDatePicker @bind-Date="_through" Label="@L["to", "To"]" Variant="Variant.Outlined" Dense="true" /></MudItem>
+        <MudItem xs="12" md="3" Class="d-flex align-end">
+            <MudSwitch T="bool" @bind-Value="_taxOnly" Color="Color.Primary" Label="@L["accounting.tax_only", "Sealed book only"]" />
+        </MudItem>
+        <MudItem xs="12" md="3">
+            <div class="dn-filter-actions">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="LoadAsync">@L["run", "Run"]</MudButton>
+                <MudButton Variant="Variant.Outlined" OnClick="ExportAsync">Excel</MudButton>
+            </div>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+@if (_sheet?.ExcludedCurrencies.Count > 0)
+{
+    <MudAlert Severity="Severity.Warning" Class="mb-3" Dense="true">
+        @L["accounting.missing_rate", "These currencies have no exchange rate, so their journals were left out:"] @string.Join(", ", _sheet.ExcludedCurrencies)
+    </MudAlert>
+}
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else if (_sheet is not null)
+{
+    <MudGrid Spacing="3">
+        <MudItem xs="12" md="4">
+            <MudPaper Elevation="0" Class="app-card rounded-lg pa-4">
+                <MudText Typo="Typo.subtitle1" Class="mb-2">@L["accounting.type.asset", "Assets"]</MudText>
+                @foreach (var r in _sheet.Assets)
+                {
+                    <MudStack Row="true" Justify="Justify.SpaceBetween"><MudText>@r.Code @r.Name</MudText><MudText>@r.Balance.ToString("0.##")</MudText></MudStack>
+                }
+                <MudDivider Class="my-2" />
+                <MudStack Row="true" Justify="Justify.SpaceBetween"><MudText Typo="Typo.subtitle2">@L["total", "Total"]</MudText><MudText Typo="Typo.subtitle2">@_sheet.TotalAssets.ToString("0.##")</MudText></MudStack>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="4">
+            <MudPaper Elevation="0" Class="app-card rounded-lg pa-4">
+                <MudText Typo="Typo.subtitle1" Class="mb-2">@L["accounting.type.liability", "Liabilities"]</MudText>
+                @foreach (var r in _sheet.Liabilities)
+                {
+                    <MudStack Row="true" Justify="Justify.SpaceBetween"><MudText>@r.Code @r.Name</MudText><MudText>@r.Balance.ToString("0.##")</MudText></MudStack>
+                }
+                <MudDivider Class="my-2" />
+                <MudStack Row="true" Justify="Justify.SpaceBetween"><MudText Typo="Typo.subtitle2">@L["total", "Total"]</MudText><MudText Typo="Typo.subtitle2">@_sheet.TotalLiabilities.ToString("0.##")</MudText></MudStack>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="4">
+            <MudPaper Elevation="0" Class="app-card rounded-lg pa-4">
+                <MudText Typo="Typo.subtitle1" Class="mb-2">@L["accounting.type.equity", "Equity"]</MudText>
+                @foreach (var r in _sheet.Equity)
+                {
+                    <MudStack Row="true" Justify="Justify.SpaceBetween"><MudText>@r.Code @r.Name</MudText><MudText>@r.Balance.ToString("0.##")</MudText></MudStack>
+                }
+                <MudStack Row="true" Justify="Justify.SpaceBetween"><MudText>@L["accounting.current_earnings", "Current earnings"]</MudText><MudText>@_sheet.CurrentEarnings.ToString("0.##")</MudText></MudStack>
+                <MudDivider Class="my-2" />
+                <MudStack Row="true" Justify="Justify.SpaceBetween"><MudText Typo="Typo.subtitle2">@L["total", "Total"]</MudText><MudText Typo="Typo.subtitle2">@((_sheet.TotalEquity + _sheet.CurrentEarnings).ToString("0.##"))</MudText></MudStack>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12">
+            <MudPaper Elevation="0" Class="app-card rounded-lg pa-4">
+                <MudStack Row="true" Justify="Justify.SpaceBetween">
+                    <MudText>@L["accounting.bs_difference", "Assets minus liabilities minus equity"]</MudText>
+                    <MudText Color="@(_sheet.Difference == 0 ? Color.Success : Color.Warning)">@_sheet.Difference.ToString("0.##") @_sheet.CurrencyCode</MudText>
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    private bool _loading, _isMaster, _taxOnly;
+    private int _websiteId;
+    private List<Website> _websites = new();
+    private DateTime? _through = DateTime.Today;
+    private BalanceSheetDto? _sheet;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await L.EnsureLoadedAsync();
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        _isMaster = user.HasClaim(AdminClaimTypes.Master, "true");
+        int.TryParse(user.FindFirst(AdminClaimTypes.WebsiteId)?.Value, out _websiteId);
+        if (_isMaster) _websites = (await WebsiteService.GetAllAsync()).ToList();
+        await LoadAsync();
+    }
+
+    private async Task OnWebsite(int id) { _websiteId = id; await LoadAsync(); }
+
+    private async Task LoadAsync()
+    {
+        if (_websiteId <= 0 || _through is null) return;
+        _loading = true;
+        _sheet = await Reports.GetBalanceSheetAsync(_websiteId, DateOnly.FromDateTime(_through.Value), _taxOnly);
+        _loading = false;
+    }
+
+    private async Task ExportAsync()
+    {
+        if (_websiteId <= 0 || _through is null) return;
+        var bytes = await Reports.ExportBalanceSheetExcelAsync(_websiteId, DateOnly.FromDateTime(_through.Value), _taxOnly);
+        var b64 = Convert.ToBase64String(bytes);
+        await Js.InvokeVoidAsync("eval",
+            $"var a=document.createElement('a');a.href='data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,{b64}';a.download='balance-sheet.xlsx';a.click();");
+    }
+}

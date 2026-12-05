@@ -16,11 +16,20 @@ public static class GatewayMoney
             || code.Equals("TOMAN", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>Blank currency is rial, matching the sandbox ceiling.</summary>
+    public static bool IsIranRial(string? currencyCode)
+    {
+        var code = (currencyCode ?? "").Trim();
+        return code.Length == 0 || code.Equals("IRR", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static long ToGatewayAmount(GatewayAmountUnit unit, decimal amount, string? currencyCode) => unit switch
     {
         GatewayAmountUnit.Rial when IsToman(currencyCode) => Round(amount * 10m),
         GatewayAmountUnit.Rial => Round(amount),
         GatewayAmountUnit.Minor => Round(amount * 100m),
+        // PayPing bills in toman. Shop prices are rial, so a major-unit gateway receives IRR / 10.
+        GatewayAmountUnit.Major when IsIranRial(currencyCode) => Round(amount / 10m),
         _ => Round(amount),
     };
 
@@ -28,6 +37,7 @@ public static class GatewayMoney
     {
         GatewayAmountUnit.Rial when IsToman(currencyCode) => amount / 10m,
         GatewayAmountUnit.Minor => amount / 100m,
+        GatewayAmountUnit.Major when IsIranRial(currencyCode) => amount * 10m,
         _ => amount,
     };
 

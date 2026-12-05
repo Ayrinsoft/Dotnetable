@@ -26,6 +26,7 @@
     [CreatedByMemberID]       INT             NULL,
     [ApprovedByMemberID]      INT             NULL,
     [PaidAt]                  DATETIME        NULL,
+    [PaidAmount]              DECIMAL (18, 4) CONSTRAINT [DF_Settlements_PaidAmount] DEFAULT ((0)) NOT NULL,
     [CreatedAt]               DATETIME        NOT NULL,
     CONSTRAINT [PK_Settlements] PRIMARY KEY CLUSTERED ([SettlementID] ASC),
     CONSTRAINT [FK_Settlements_BankAccounts] FOREIGN KEY ([BankAccountID]) REFERENCES [dbo].[BankAccounts] ([BankAccountID]),

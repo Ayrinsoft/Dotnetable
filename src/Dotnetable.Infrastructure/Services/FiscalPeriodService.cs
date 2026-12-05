@@ -337,7 +337,7 @@ public class FiscalPeriodService : IFiscalPeriodService
         var sums = await _context.JournalEntryLines.AsNoTracking()
             .Where(l => l.JournalEntry.WebsiteID == websiteId
                         && l.JournalEntry.IsPosted
-                        && !l.JournalEntry.IsReversed
+                        
                         && l.JournalEntry.EntryDate <= through)
             .GroupBy(l => l.ChartOfAccountID)
             .Select(g => new { Id = g.Key, Debit = g.Sum(x => x.Debit), Credit = g.Sum(x => x.Credit) })
@@ -365,7 +365,7 @@ public class FiscalPeriodService : IFiscalPeriodService
         var lines = await _context.JournalEntryLines.AsNoTracking()
             .Where(l => l.JournalEntry.WebsiteID == websiteId
                         && l.JournalEntry.IsPosted
-                        && !l.JournalEntry.IsReversed
+                        
                         && l.JournalEntry.EntryDate >= from
                         && l.JournalEntry.EntryDate <= to
                         && l.JournalEntry.SourceType != "OpeningBalance")
@@ -390,7 +390,7 @@ public class FiscalPeriodService : IFiscalPeriodService
         var sums = await _context.JournalEntryLines.AsNoTracking()
             .Where(l => l.JournalEntry.WebsiteID == websiteId
                         && l.JournalEntry.IsPosted
-                        && !l.JournalEntry.IsReversed
+                        
                         && l.JournalEntry.EntryDate >= from
                         && l.JournalEntry.EntryDate <= to
                         && l.JournalEntry.SourceType != "OpeningBalance"

@@ -13,11 +13,15 @@ public class ClientWalletService : IClientWalletService
     // flight and otherwise opens a short-lived context, so nothing is shared across a circuit.
     private readonly IDbContextFactory<AppDbContext> _contextFactory;
     private readonly ICurrencyConversionService _currency;
+    private readonly IFinancialLedgerService? _ledger;
 
-    public ClientWalletService(IDbContextFactory<AppDbContext> contextFactory, ICurrencyConversionService currency)
+    public ClientWalletService(
+        IDbContextFactory<AppDbContext> contextFactory, ICurrencyConversionService currency,
+        IFinancialLedgerService? ledger = null)
     {
         _contextFactory = contextFactory;
         _currency = currency;
+        _ledger = ledger;
     }
 
     public async Task<IReadOnlyList<WebsiteWalletCurrency>> GetEnabledWalletCurrenciesAsync(
@@ -255,7 +259,11 @@ public class ClientWalletService : IClientWalletService
         // belongs inside it: opening a second transaction on the same context would throw, and opening
         // one on a second connection would deadlock against the caller's uncommitted rows.
         if (AmbientDbContext.Current is not null)
-            return await ApplyCoreAsync(_context, websiteId, clientId, type, signedAmount, sourceType, sourceId, note, memberId, currencyCode, ct);
+        {
+            var ambientTx = await ApplyCoreAsync(_context, websiteId, clientId, type, signedAmount, sourceType, sourceId, note, memberId, currencyCode, ct);
+            await PostLiabilityBooksAsync(ambientTx, ct);
+            return ambientTx;
+        }
 
         var strategy = _context.Database.CreateExecutionStrategy();
         return await strategy.ExecuteAsync(async () =>
@@ -272,6 +280,7 @@ public class ClientWalletService : IClientWalletService
                     _context, websiteId, clientId, type, signedAmount, sourceType, sourceId, note, memberId, currencyCode, ct);
 
                 await tx.CommitAsync(ct);
+                await PostLiabilityBooksAsync(transaction, ct);
                 return transaction;
             }
             catch
@@ -369,6 +378,38 @@ public class ClientWalletService : IClientWalletService
 
         await _context.SaveChangesAsync(ct);
         return transaction;
+    }
+
+    /// <summary>
+    /// Books a top-up or an admin adjustment after the wallet row is saved. A purchase or a refund
+    /// credit is left to the order journal so cash is not counted twice.
+    /// </summary>
+    private async Task PostLiabilityBooksAsync(ClientWalletTransaction transaction, CancellationToken ct)
+    {
+        if (_ledger is null || transaction.Amount == 0) return;
+        var incoming = transaction.Type == (byte)ClientWalletTransactionType.AdminDeposit
+            || (transaction.Type == (byte)ClientWalletTransactionType.AdminAdjustment && transaction.Amount > 0);
+        var outgoing = transaction.Type == (byte)ClientWalletTransactionType.AdminAdjustment && transaction.Amount < 0;
+        if (!incoming && !outgoing) return;
+        try
+        {
+            // Read the currency on the context that already holds the wallet row. A second connection
+            // would wait on that lock and deadlock the caller that is still inside its transaction.
+            var ambient = AmbientDbContext.Current;
+            await using var owned = ambient is null ? await _contextFactory.CreateDbContextAsync(ct) : null;
+            var context = ambient ?? owned!;
+            var currency = await context.ClientWallets.AsNoTracking()
+                .Where(w => w.ClientWalletID == transaction.ClientWalletID)
+                .Select(w => w.CurrencyCode)
+                .FirstOrDefaultAsync(ct) ?? "USD";
+            await _ledger.PostWalletLiabilityAsync(
+                transaction.WebsiteID, Math.Abs(transaction.Amount), currency, incoming,
+                transaction.CreatedByMemberID, transaction.Note, $"WALLET:{transaction.ClientWalletTransactionID}", ct);
+        }
+        catch
+        {
+            // The wallet movement already committed. A book failure must not roll it back.
+        }
     }
 
     private async Task EnsureDefaultWalletCurrencyAsync(AppDbContext _context, int websiteId, CancellationToken ct)

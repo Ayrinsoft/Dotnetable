@@ -40,4 +40,7 @@ public enum AdminNotificationType : byte
 
     /// <summary>Website 1 must set or confirm the next price of an agency contract.</summary>
     AgencyContractPrice = 20,
+
+    /// <summary>An automatic journal could not be posted. The sale itself is unchanged.</summary>
+    AccountingBooks = 21,
 }

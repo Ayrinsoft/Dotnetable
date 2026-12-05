@@ -1,0 +1,186 @@
+@page "/finance/reports/product-profit"
+@attribute [Authorize(Policy = RoleKeys.AccountingReport)]
+@inject IProductProfitService Report
+@inject IWebsiteService WebsiteService
+@inject AuthenticationStateProvider AuthState
+@inject IPageLocalizer L
+@inject IJSRuntime Js
+
+<DNPageTitle Title=@L["accounting.product_profit", "Product profit"] />
+
+<MudStack Row="true" Justify="Justify.SpaceBetween" Class="mb-4 flex-wrap gap-2">
+    <MudStack Spacing="0">
+        <MudText Typo="Typo.h5" Class="fw-bold">@L["accounting.product_profit", "Product profit"]</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">@L["accounting.product_profit_hint", "Paid orders only. Profit is net sales minus product cost, allocated shipping, and the merchant gateway fee. VAT is shown on its own. Left after tax subtracts VAT when the price did not already include it."]</MudText>
+    </MudStack>
+    @if (_isMaster)
+    {
+        <WebsiteSelector Value="_websiteId" ValueChanged="OnWebsite" Websites="_websites" Label="@L["website", "Website"]" Dense="true" Style="min-width:180px" />
+    }
+</MudStack>
+
+<MudPaper Elevation="0" Class="app-card rounded-lg pa-4 mb-3">
+    <MudGrid Spacing="2" Class="dn-filter-bar">
+        <MudItem xs="12" sm="6" md="3"><MudDatePicker @bind-Date="_from" Label="@L["from", "From"]" Variant="Variant.Outlined" Dense="true" /></MudItem>
+        <MudItem xs="12" sm="6" md="3"><MudDatePicker @bind-Date="_to" Label="@L["to", "To"]" Variant="Variant.Outlined" Dense="true" /></MudItem>
+        <MudItem xs="12" sm="6" md="2">
+            <MudSelect T="string" @bind-Value="_view" Label="@L["accounting.group", "Group"]" Variant="Variant.Outlined" Dense="true">
+                <MudSelectItem T="string" Value="@("line")">@L["accounting.by_product", "Each product"]</MudSelectItem>
+                <MudSelectItem T="string" Value="@("day")">@L["accounting.by_day", "By day"]</MudSelectItem>
+                <MudSelectItem T="string" Value="@("week")">@L["accounting.by_week", "By week"]</MudSelectItem>
+                <MudSelectItem T="string" Value="@("month")">@L["accounting.by_month", "By month"]</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" md="4">
+            <div class="dn-filter-actions">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="LoadAsync">@L["run", "Run"]</MudButton>
+                <MudButton Variant="Variant.Outlined" OnClick="ExportAsync">Excel</MudButton>
+            </div>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+@if (_report?.ExcludedCurrencies.Count > 0)
+{
+    <MudAlert Severity="Severity.Warning" Class="mb-3" Dense="true">
+        @L["accounting.missing_rate", "These currencies have no exchange rate, so their journals were left out:"] @string.Join(", ", _report.ExcludedCurrencies)
+    </MudAlert>
+}
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else if (_report is not null && _view == "line")
+{
+    <MudPaper Elevation="0" Class="app-card rounded-lg pa-4" Style="overflow:auto">
+        <MudText Typo="Typo.caption" Class="mb-2">@_report.CurrencyCode</MudText>
+        <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+            <thead>
+                <tr>
+                    <th>@L["date", "Date"]</th>
+                    <th>@L["order", "Order"]</th>
+                    <th>@L["product", "Product"]</th>
+                    <th class="text-end">@L["quantity", "Qty"]</th>
+                    <th class="text-end">@L["accounting.sales", "Sales"]</th>
+                    <th class="text-end">@L["orders.discount", "Discount"]</th>
+                    <th class="text-end">@L["accounting.net", "Net"]</th>
+                    <th class="text-end">@L["accounting.cost", "Cost"]</th>
+                    <th class="text-end">@L["shipping", "Shipping"]</th>
+                    <th class="text-end">@L["accounting.gateway_fee", "Gateway fee"]</th>
+                    <th class="text-end">@L["tax", "VAT"]</th>
+                    <th class="text-end">@L["accounting.profit", "Profit"]</th>
+                    <th class="text-end">@L["accounting.left", "Left"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var line in _report.Lines)
+                {
+                    <tr>
+                        <td>@line.Date.ToString("yyyy-MM-dd")</td>
+                        <td>@line.OrderNumber</td>
+                        <td>@line.Title <code>@line.Sku</code></td>
+                        <td class="text-end">@line.Quantity</td>
+                        <td class="text-end">@line.Sales.ToString("0.##")</td>
+                        <td class="text-end">@line.Discount.ToString("0.##")</td>
+                        <td class="text-end">@line.NetSales.ToString("0.##")</td>
+                        <td class="text-end">@line.Cost.ToString("0.##")</td>
+                        <td class="text-end">@line.Shipping.ToString("0.##")</td>
+                        <td class="text-end">@line.GatewayFee.ToString("0.##")</td>
+                        <td class="text-end">@line.Vat.ToString("0.##")</td>
+                        <td class="text-end">@line.Profit.ToString("0.##")</td>
+                        <td class="text-end">@line.LeftAfterTax.ToString("0.##")</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    </MudPaper>
+}
+else if (_report is not null)
+{
+    <MudPaper Elevation="0" Class="app-card rounded-lg pa-4" Style="overflow:auto">
+        <MudText Typo="Typo.caption" Class="mb-2">@_report.CurrencyCode</MudText>
+        <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+            <thead>
+                <tr>
+                    <th>@L["period", "Period"]</th>
+                    <th class="text-end">@L["orders", "Orders"]</th>
+                    <th class="text-end">@L["quantity", "Units"]</th>
+                    <th class="text-end">@L["accounting.sales", "Sales"]</th>
+                    <th class="text-end">@L["orders.discount", "Discount"]</th>
+                    <th class="text-end">@L["accounting.net", "Net"]</th>
+                    <th class="text-end">@L["accounting.cost", "Cost"]</th>
+                    <th class="text-end">@L["shipping", "Shipping"]</th>
+                    <th class="text-end">@L["accounting.gateway_fee", "Gateway fee"]</th>
+                    <th class="text-end">@L["tax", "VAT"]</th>
+                    <th class="text-end">@L["accounting.profit", "Profit"]</th>
+                    <th class="text-end">@L["accounting.left", "Left"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var bucket in Buckets)
+                {
+                    <tr>
+                        <td>@bucket.Label</td>
+                        <td class="text-end">@bucket.OrderCount</td>
+                        <td class="text-end">@bucket.UnitCount</td>
+                        <td class="text-end">@bucket.Sales.ToString("0.##")</td>
+                        <td class="text-end">@bucket.Discount.ToString("0.##")</td>
+                        <td class="text-end">@bucket.NetSales.ToString("0.##")</td>
+                        <td class="text-end">@bucket.Cost.ToString("0.##")</td>
+                        <td class="text-end">@bucket.Shipping.ToString("0.##")</td>
+                        <td class="text-end">@bucket.GatewayFee.ToString("0.##")</td>
+                        <td class="text-end">@bucket.Vat.ToString("0.##")</td>
+                        <td class="text-end">@bucket.Profit.ToString("0.##")</td>
+                        <td class="text-end">@bucket.LeftAfterTax.ToString("0.##")</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    </MudPaper>
+}
+
+@code {
+    private bool _loading, _isMaster;
+    private int _websiteId;
+    private string _view = "line";
+    private List<Website> _websites = new();
+    private DateTime? _from = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private DateTime? _to = DateTime.Today;
+    private ProductProfitReportDto? _report;
+    private IReadOnlyList<ProductProfitBucketDto> Buckets => _view switch
+    {
+        "week" => _report?.Weeks ?? [],
+        "month" => _report?.Months ?? [],
+        _ => _report?.Days ?? [],
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await L.EnsureLoadedAsync();
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        _isMaster = user.HasClaim(AdminClaimTypes.Master, "true");
+        int.TryParse(user.FindFirst(AdminClaimTypes.WebsiteId)?.Value, out _websiteId);
+        if (_isMaster) _websites = (await WebsiteService.GetAllAsync()).ToList();
+        await LoadAsync();
+    }
+
+    private async Task OnWebsite(int id) { _websiteId = id; await LoadAsync(); }
+
+    private async Task LoadAsync()
+    {
+        if (_websiteId <= 0 || _from is null || _to is null) return;
+        _loading = true;
+        _report = await Report.GetAsync(_websiteId, DateOnly.FromDateTime(_from.Value), DateOnly.FromDateTime(_to.Value));
+        _loading = false;
+    }
+
+    private async Task ExportAsync()
+    {
+        if (_websiteId <= 0 || _from is null || _to is null) return;
+        var bytes = await Report.ExportExcelAsync(_websiteId, DateOnly.FromDateTime(_from.Value), DateOnly.FromDateTime(_to.Value), _view);
+        var b64 = Convert.ToBase64String(bytes);
+        await Js.InvokeVoidAsync("eval",
+            $"var a=document.createElement('a');a.href='data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,{b64}';a.download='product-profit.xlsx';a.click();");
+    }
+}

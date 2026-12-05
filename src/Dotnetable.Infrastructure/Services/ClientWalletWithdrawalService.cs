@@ -14,15 +14,17 @@ public class ClientWalletWithdrawalService : IClientWalletWithdrawalService
     private readonly IClientWalletService _wallets;
     private readonly IAdminNotificationService _notifications;
     private readonly ICurrencyConversionService _currency;
+    private readonly IFinancialLedgerService? _ledger;
 
     public ClientWalletWithdrawalService(
         IDbContextFactory<AppDbContext> contextFactory, IClientWalletService wallets, IAdminNotificationService notifications,
-        ICurrencyConversionService currency)
+        ICurrencyConversionService currency, IFinancialLedgerService? ledger = null)
     {
         _contextFactory = contextFactory;
         _wallets = wallets;
         _notifications = notifications;
         _currency = currency;
+        _ledger = ledger;
     }
 
     public async Task<ClientWalletWithdrawal> RequestAsync(
@@ -166,6 +168,19 @@ public class ClientWalletWithdrawalService : IClientWalletWithdrawalService
         withdrawal.PaidAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync(ct);
+        if (_ledger is not null && withdrawal.Amount > 0)
+        {
+            try
+            {
+                await _ledger.PostWalletLiabilityAsync(
+                    withdrawal.WebsiteID, withdrawal.Amount, withdrawal.CurrencyCode, incoming: false,
+                    memberId, withdrawal.Note, $"WALLET-WD:{withdrawal.ClientWalletWithdrawalID}", ct);
+            }
+            catch
+            {
+                // The payout is already marked paid. The book can be entered by hand if this fails.
+            }
+        }
         return true;
     }
 

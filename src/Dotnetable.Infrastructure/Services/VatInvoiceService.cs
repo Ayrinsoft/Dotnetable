@@ -356,6 +356,10 @@ public class VatInvoiceService : IVatInvoiceService
             PayableTotal = invoice.PayableTotal,
             PricesIncludeTax = invoice.PricesIncludeTax,
             Note = invoice.Note,
+            MoadianStatus = invoice.MoadianStatus,
+            MoadianReference = invoice.MoadianReference,
+            MoadianSentAt = invoice.MoadianSentAt,
+            MoadianLastError = invoice.MoadianLastError,
         };
     }
 

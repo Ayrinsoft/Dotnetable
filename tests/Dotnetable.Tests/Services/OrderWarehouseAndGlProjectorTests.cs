@@ -71,6 +71,7 @@ public class OrderWarehouseAndGlProjectorTests : IDisposable
                 Add("5400", "Refunds", GlAccountType.Expense);
                 Add("5500", "Vendor exp", GlAccountType.Expense);
                 Add("5600", "Operating expenses", GlAccountType.Expense);
+                Add("5610", "Payment gateway fees", GlAccountType.Expense);
                 await _context.SaveChangesAsync(ct);
             });
 
@@ -400,7 +401,7 @@ public class OrderWarehouseAndGlProjectorTests : IDisposable
         await _projector.ProjectEventGroupAsync(1, group);
 
         var cash = await _context.ChartOfAccounts.SingleAsync(a => a.WebsiteID == 1 && a.Code == "1100");
-        var expense = await _context.ChartOfAccounts.SingleAsync(a => a.WebsiteID == 1 && a.Code == "5600");
+        var expense = await _context.ChartOfAccounts.SingleAsync(a => a.WebsiteID == 1 && a.Code == "5610");
         var sales = await _context.ChartOfAccounts.SingleAsync(a => a.WebsiteID == 1 && a.Code == "4100");
         _lastJournalLines.Single(l => l.ChartOfAccountID == cash.ChartOfAccountID).Debit.Should().Be(98);
         _lastJournalLines.Single(l => l.ChartOfAccountID == expense.ChartOfAccountID).Debit.Should().Be(2);

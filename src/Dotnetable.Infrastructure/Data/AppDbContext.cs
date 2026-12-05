@@ -311,6 +311,10 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<SettlementItem> SettlementItems { get; set; }
 
+    public virtual DbSet<SettlementPayment> SettlementPayments { get; set; }
+
+    public virtual DbSet<SettlementPaymentAllocation> SettlementPaymentAllocations { get; set; }
+
     public virtual DbSet<ShippingMethod> ShippingMethods { get; set; }
 
     public virtual DbSet<ShippingRate> ShippingRates { get; set; }
@@ -943,6 +947,10 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.OtherAddress).HasMaxLength(500);
             entity.Property(e => e.OtherPostalCode).HasMaxLength(20);
             entity.Property(e => e.Note).HasMaxLength(1000);
+            entity.Property(e => e.MoadianStatus).HasDefaultValue((byte)0);
+            entity.Property(e => e.MoadianReference).HasMaxLength(100);
+            entity.Property(e => e.MoadianLastError).HasMaxLength(500);
+            entity.Property(e => e.MoadianSentAt).HasColumnType("datetime");
             entity.Property(e => e.NetTotal).HasColumnType("decimal(18,4)");
             entity.Property(e => e.DiscountTotal).HasColumnType("decimal(18,4)");
             entity.Property(e => e.TaxTotal).HasColumnType("decimal(18,4)");
@@ -2184,6 +2192,8 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.Credit).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.Debit).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.Description).HasMaxLength(300);
+            entity.Property(e => e.PartyKind);
+            entity.Property(e => e.PartyId);
 
             entity.HasOne(d => d.ChartOfAccount).WithMany(p => p.JournalEntryLines)
                 .HasForeignKey(d => d.ChartOfAccountID)
@@ -3751,6 +3761,7 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.ExchangeRateUsdToSettle).HasColumnType("decimal(18, 6)");
             entity.Property(e => e.Note).HasMaxLength(500);
             entity.Property(e => e.PaidAt).HasColumnType("datetime");
+            entity.Property(e => e.PaidAmount).HasColumnType("decimal(18, 4)").HasDefaultValue(0m);
             entity.Property(e => e.PaymentRefNumber).HasMaxLength(100);
             entity.Property(e => e.TaxAmount).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.TaxRateSnapshot).HasColumnType("decimal(9, 6)");
@@ -3824,6 +3835,58 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.StockMovement).WithMany(p => p.SettlementItems)
                 .HasForeignKey(d => d.StockMovementID)
                 .HasConstraintName("FK_SettlementItems_StockMovements");
+        });
+
+        modelBuilder.Entity<SettlementPayment>(entity =>
+        {
+            entity.HasIndex(e => e.WebsiteID, "IX_SettlementPayments_WebsiteID");
+            entity.HasIndex(e => new { e.WebsiteID, e.PartyKind, e.PartyId }, "IX_SettlementPayments_Party");
+            entity.HasIndex(e => e.BankAccountID, "IX_SettlementPayments_BankAccountID");
+            entity.HasIndex(e => e.CreatedByMemberID, "IX_SettlementPayments_CreatedByMemberID");
+            entity.HasIndex(e => e.CurrencyCode, "IX_SettlementPayments_CurrencyCode");
+
+            entity.Property(e => e.CurrencyCode).HasMaxLength(3).IsUnicode(false).IsFixedLength();
+            entity.Property(e => e.Amount).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.OutstandingBefore).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.OutstandingAfter).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.PaymentRefNumber).HasMaxLength(100);
+            entity.Property(e => e.Note).HasMaxLength(500);
+            entity.Property(e => e.PaidAt).HasColumnType("datetime");
+
+            entity.HasOne(d => d.Website).WithMany()
+                .HasForeignKey(d => d.WebsiteID)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_SettlementPayments_Websites");
+
+            entity.HasOne(d => d.Currency).WithMany()
+                .HasForeignKey(d => d.CurrencyCode)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_SettlementPayments_Currencies");
+
+            entity.HasOne(d => d.BankAccount).WithMany()
+                .HasForeignKey(d => d.BankAccountID)
+                .HasConstraintName("FK_SettlementPayments_BankAccounts");
+
+            entity.HasOne(d => d.CreatedByMember).WithMany()
+                .HasForeignKey(d => d.CreatedByMemberID)
+                .HasConstraintName("FK_SettlementPayments_Members");
+        });
+
+        modelBuilder.Entity<SettlementPaymentAllocation>(entity =>
+        {
+            entity.HasIndex(e => e.SettlementPaymentID, "IX_SettlementPaymentAllocations_SettlementPaymentID");
+            entity.HasIndex(e => e.SettlementID, "IX_SettlementPaymentAllocations_SettlementID");
+            entity.Property(e => e.Amount).HasColumnType("decimal(18, 4)");
+
+            entity.HasOne(d => d.SettlementPayment).WithMany(p => p.Allocations)
+                .HasForeignKey(d => d.SettlementPaymentID)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_SettlementPaymentAllocations_SettlementPayments");
+
+            entity.HasOne(d => d.Settlement).WithMany(p => p.PaymentAllocations)
+                .HasForeignKey(d => d.SettlementID)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_SettlementPaymentAllocations_Settlements");
         });
 
         modelBuilder.Entity<ShippingMethod>(entity =>
@@ -4458,6 +4521,9 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.SellerRegistrationNumber).HasMaxLength(50);
             entity.Property(e => e.SellerTaxId).HasMaxLength(50);
             entity.Property(e => e.SellerVatNumber).HasMaxLength(50);
+            entity.Property(e => e.MoadianFiscalId).HasMaxLength(22);
+            entity.Property(e => e.MoadianApiBase).HasMaxLength(300);
+            entity.Property(e => e.MoadianToken).HasMaxLength(500);
             entity.Property(e => e.AllowCashOnDelivery).HasDefaultValue(true);
             entity.Property(e => e.ReportOfflineOrdersToTax).HasDefaultValue(false);
             entity.Property(e => e.FiscalPeriodCadence).HasDefaultValue((byte)3);

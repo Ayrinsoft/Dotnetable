@@ -72,6 +72,14 @@ public interface IFinancialLedgerService
         PostAdditionalChargeRequest request, CancellationToken ct = default);
 
     /// <summary>Edit a current row: marks old as historical and inserts a new version.</summary>
+    /// <summary>
+    /// Posts a customer wallet top-up (Dr cash, Cr deposits) or a paid withdrawal (Dr deposits, Cr bank or cash).
+    /// Idempotent per <paramref name="sourceKey"/>. Purchase and refund-to-wallet are not posted here.
+    /// </summary>
+    Task PostWalletLiabilityAsync(
+        int websiteId, decimal amount, string currencyCode, bool incoming,
+        int? memberId, string? note, string sourceKey, CancellationToken ct = default);
+
     Task<(bool Success, string? Error, FinancialLedgerEntry? Entry)> SupersedeAsync(
         long entryId, decimal newAmount, string? newTitle, string? newDescription,
         bool? reportToTax, string changeNote, int? memberId, CancellationToken ct = default);

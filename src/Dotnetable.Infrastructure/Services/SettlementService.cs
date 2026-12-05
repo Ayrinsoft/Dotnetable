@@ -1,4 +1,5 @@
 using Dotnetable.Application.DTOs;
+using Dotnetable.Application.Financial;
 using Dotnetable.Application.Interfaces;
 using Dotnetable.Domain.Entities;
 using Dotnetable.Domain.Enums;
@@ -71,44 +72,97 @@ public class SettlementService : ISettlementService
         return true;
     }
 
-    public async Task<bool> MarkPaidAsync(int settlementId, int? bankAccountId, string? paymentRef, int? memberId, CancellationToken ct = default)
+    public async Task<SettlementPayResult> MarkPaidAsync(
+        int settlementId, int? bankAccountId, string? paymentRef, int? memberId, decimal? amount = null, CancellationToken ct = default)
+    {
+        await using var _context = await _contextFactory.CreateDbContextAsync(ct);
+        var s = await _context.Settlements.AsNoTracking().FirstOrDefaultAsync(x => x.SettlementID == settlementId, ct);
+        if (s is null) return SettlementPayResult.Fail("Settlement not found.");
+        var party = SettlementMoney.PartyOf(s);
+        return await PayAsync(_context, new SettlementPayRequest
+        {
+            WebsiteId = s.WebsiteID,
+            PartyKind = party.Kind,
+            PartyId = party.Id,
+            CurrencyCode = SettlementMoney.CurrencyOf(s),
+            Amount = amount,
+            SettlementId = settlementId,
+            BankAccountId = bankAccountId,
+            PaymentRef = paymentRef,
+            MemberId = memberId,
+        }, ct);
+    }
+
+    public Task<SettlementPayResult> PayBalanceAsync(SettlementPayRequest request, CancellationToken ct = default) =>
+        PayInNewContextAsync(request, ct);
+
+    public async Task<IReadOnlyList<SettlementBalanceRow>> GetBalancesAsync(int websiteId, CancellationToken ct = default)
     {
         await using var _context = await _contextFactory.CreateDbContextAsync(ct);
 
-        var s = await _context.Settlements.FirstOrDefaultAsync(x => x.SettlementID == settlementId, ct);
-        if (s is null) return false;
-        if (s.Status is (byte)SettlementStatus.Paid or (byte)SettlementStatus.Cancelled)
-            return false;
+        var docs = await _context.Settlements.AsNoTracking()
+            .Include(s => s.Vendor)
+            .Include(s => s.Supplier)
+            .Include(s => s.TargetWebsite)
+            .Where(s => s.WebsiteID == websiteId && s.Status != (byte)SettlementStatus.Cancelled)
+            .ToListAsync(ct);
 
-        s.Status = (byte)SettlementStatus.Paid;
-        s.BankAccountID = bankAccountId ?? s.BankAccountID;
-        s.PaymentRefNumber = string.IsNullOrWhiteSpace(paymentRef) ? s.PaymentRefNumber : paymentRef.Trim();
-        s.PaidAt = DateTime.UtcNow;
-        s.ApprovedByMemberID ??= memberId;
-        await _context.SaveChangesAsync(ct);
+        var payments = await _context.SettlementPayments.AsNoTracking()
+            .Where(p => p.WebsiteID == websiteId)
+            .ToListAsync(ct);
 
-        try
-        {
-            await _ledger.PostAsync(new PostFinancialEntryRequest
+        return docs
+            .GroupBy(s =>
             {
-                WebsiteId = s.WebsiteID,
-                TransactionType = Application.Financial.FinancialTransactionTypes.SettlementPaid,
-                Flow = Application.Financial.FinancialFlow.Out,
-                Amount = s.SourceTotalAmount > 0 ? s.SourceTotalAmount : s.TotalAmount,
-                AmountUsd = s.BridgeUsdAmount,
-                CurrencyCode = s.SourceCurrencyCode ?? s.CurrencyCode,
-                Title = $"Settlement S-{s.SettlementID} paid",
-                Description = s.PaymentRefNumber,
-                ReportToTax = true,
-                VendorVisible = true,
-                VendorId = s.VendorID,
-                SettlementId = s.SettlementID,
-                MemberId = memberId,
-            }, ct);
-        }
-        catch { /* ignore */ }
+                var party = SettlementMoney.PartyOf(s);
+                return (party.Kind, party.Id, Currency: SettlementMoney.CurrencyOf(s));
+            })
+            .Select(g =>
+            {
+                var sample = g.First();
+                var party = SettlementMoney.PartyOf(sample);
+                var obligation = g.Sum(SettlementMoney.Obligation);
+                var paid = g.Sum(SettlementMoney.RecognizedPaid);
+                var outstanding = g.Sum(SettlementMoney.Remainder);
+                var lastPay = payments
+                    .Where(p => p.PartyKind == party.Kind && p.PartyId == party.Id
+                                && string.Equals(p.CurrencyCode, g.Key.Currency, StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(p => p.PaidAt)
+                    .ThenByDescending(p => p.SettlementPaymentID)
+                    .FirstOrDefault();
+                DateTime? lastAt = lastPay?.PaidAt;
+                decimal? lastAmount = lastPay?.Amount;
+                if (lastPay is null)
+                {
+                    var legacy = g.Where(s => s.PaidAt is not null && SettlementMoney.RecognizedPaid(s) > 0)
+                        .OrderByDescending(s => s.PaidAt)
+                        .ThenByDescending(s => s.SettlementID)
+                        .FirstOrDefault();
+                    if (legacy?.PaidAt is DateTime paidAt)
+                    {
+                        lastAt = paidAt;
+                        lastAmount = SettlementMoney.RecognizedPaid(legacy);
+                    }
+                }
 
-        return true;
+                return new SettlementBalanceRow
+                {
+                    PartyKind = party.Kind,
+                    PartyId = party.Id,
+                    TargetType = sample.TargetType,
+                    PartyLabel = PartyLabel(sample),
+                    CurrencyCode = g.Key.Currency,
+                    Obligation = SettlementMoney.Round(obligation),
+                    Paid = SettlementMoney.Round(paid),
+                    Outstanding = SettlementMoney.Round(outstanding),
+                    OpenDocumentCount = g.Count(s => SettlementMoney.Remainder(s) > 0),
+                    LastPaidAt = lastAt,
+                    LastPaidAmount = lastAmount,
+                };
+            })
+            .OrderByDescending(r => r.Outstanding > 0)
+            .ThenBy(r => r.PartyLabel)
+            .ToList();
     }
 
     public async Task<bool> CancelAsync(int settlementId, string? note, int? memberId, CancellationToken ct = default)
@@ -117,7 +171,8 @@ public class SettlementService : ISettlementService
 
         var s = await _context.Settlements.FirstOrDefaultAsync(x => x.SettlementID == settlementId, ct);
         if (s is null) return false;
-        if (s.Status == (byte)SettlementStatus.Paid) return false;
+        if (s.Status is (byte)SettlementStatus.Paid or (byte)SettlementStatus.PartiallyPaid) return false;
+        if (s.PaidAmount > 0) return false;
 
         s.Status = (byte)SettlementStatus.Cancelled;
         if (!string.IsNullOrWhiteSpace(note))
@@ -177,5 +232,148 @@ public class SettlementService : ISettlementService
             ExchangeRateUsdToSettle = s.ExchangeRateUsdToSettle,
             Note = s.Note,
         }).ToList();
+    }
+
+    private async Task<SettlementPayResult> PayInNewContextAsync(SettlementPayRequest request, CancellationToken ct)
+    {
+        await using var _context = await _contextFactory.CreateDbContextAsync(ct);
+        return await PayAsync(_context, request, ct);
+    }
+
+    private async Task<SettlementPayResult> PayAsync(AppDbContext _context, SettlementPayRequest request, CancellationToken ct)
+    {
+        var currency = (request.CurrencyCode ?? "").Trim().ToUpperInvariant();
+        if (currency.Length == 0) return SettlementPayResult.Fail("Currency is required.");
+
+        var open = await _context.Settlements
+            .Where(s => s.WebsiteID == request.WebsiteId
+                        && s.Status != (byte)SettlementStatus.Paid
+                        && s.Status != (byte)SettlementStatus.Cancelled)
+            .OrderBy(s => s.CreatedAt)
+            .ThenBy(s => s.SettlementID)
+            .ToListAsync(ct);
+
+        var docs = open.Where(s =>
+        {
+            var party = SettlementMoney.PartyOf(s);
+            if (party.Kind != request.PartyKind || party.Id != request.PartyId) return false;
+            if (!string.Equals(SettlementMoney.CurrencyOf(s), currency, StringComparison.OrdinalIgnoreCase)) return false;
+            if (request.SettlementId is int only && s.SettlementID != only) return false;
+            return SettlementMoney.Remainder(s) > 0;
+        }).ToList();
+
+        if (docs.Count == 0) return SettlementPayResult.Fail("Nothing is left to settle.");
+
+        var outstanding = SettlementMoney.Round(docs.Sum(SettlementMoney.Remainder));
+        var amount = request.Amount is null ? outstanding : SettlementMoney.Round(request.Amount.Value);
+        if (amount <= 0) return SettlementPayResult.Fail("Amount must be greater than zero.");
+        if (amount > outstanding + SettlementMoney.Tolerance)
+            return SettlementPayResult.Fail("Amount is more than the outstanding balance.");
+        if (amount > outstanding) amount = outstanding;
+
+        var now = DateTime.UtcNow;
+        var left = amount;
+        var slices = new List<(Settlement Doc, decimal Amount)>();
+        foreach (var doc in docs)
+        {
+            if (left <= SettlementMoney.Tolerance) break;
+            var rem = SettlementMoney.Remainder(doc);
+            var slice = left < rem ? left : rem;
+            slice = SettlementMoney.Round(slice);
+            if (slice <= 0) continue;
+            var obligation = SettlementMoney.Obligation(doc);
+            var paid = SettlementMoney.RecognizedPaid(doc) + slice;
+            if (paid + SettlementMoney.Tolerance >= obligation)
+            {
+                doc.PaidAmount = obligation;
+                doc.Status = (byte)SettlementStatus.Paid;
+            }
+            else
+            {
+                doc.PaidAmount = SettlementMoney.Round(paid);
+                doc.Status = (byte)SettlementStatus.PartiallyPaid;
+            }
+            doc.PaidAt = now;
+            doc.BankAccountID = request.BankAccountId ?? doc.BankAccountID;
+            if (!string.IsNullOrWhiteSpace(request.PaymentRef))
+                doc.PaymentRefNumber = request.PaymentRef.Trim();
+            doc.ApprovedByMemberID ??= request.MemberId;
+            slices.Add((doc, slice));
+            left = SettlementMoney.Round(left - slice);
+        }
+
+        var applied = SettlementMoney.Round(slices.Sum(s => s.Amount));
+        if (applied <= 0) return SettlementPayResult.Fail("Nothing is left to settle.");
+
+        var note = string.Join(", ", slices.Select(s => $"S-{s.Doc.SettlementID}:{s.Amount:0.####}"));
+        if (note.Length > 500) note = note[..500];
+        var payment = new SettlementPayment
+        {
+            WebsiteID = request.WebsiteId,
+            PartyKind = request.PartyKind,
+            PartyId = request.PartyId,
+            CurrencyCode = currency,
+            Amount = applied,
+            OutstandingBefore = outstanding,
+            OutstandingAfter = SettlementMoney.Round(outstanding - applied),
+            BankAccountID = request.BankAccountId,
+            PaymentRefNumber = string.IsNullOrWhiteSpace(request.PaymentRef) ? null : request.PaymentRef.Trim(),
+            Note = note,
+            CreatedByMemberID = request.MemberId,
+            PaidAt = now,
+        };
+        foreach (var slice in slices)
+        {
+            payment.Allocations.Add(new SettlementPaymentAllocation
+            {
+                SettlementID = slice.Doc.SettlementID,
+                Amount = slice.Amount,
+            });
+        }
+        _context.SettlementPayments.Add(payment);
+        await _context.SaveChangesAsync(ct);
+
+        foreach (var slice in slices)
+        {
+            var obligation = SettlementMoney.Obligation(slice.Doc);
+            var usd = obligation > 0
+                ? SettlementMoney.Round(slice.Doc.BridgeUsdAmount * slice.Amount / obligation)
+                : 0;
+            try
+            {
+                await _ledger.PostAsync(new PostFinancialEntryRequest
+                {
+                    WebsiteId = slice.Doc.WebsiteID,
+                    TransactionType = FinancialTransactionTypes.SettlementPaid,
+                    Flow = FinancialFlow.Out,
+                    Amount = slice.Amount,
+                    AmountUsd = usd,
+                    CurrencyCode = currency,
+                    Title = $"Settlement S-{slice.Doc.SettlementID} paid",
+                    Description = payment.PaymentRefNumber,
+                    ReportToTax = true,
+                    VendorVisible = true,
+                    VendorId = slice.Doc.VendorID,
+                    SettlementId = slice.Doc.SettlementID,
+                    MemberId = request.MemberId,
+                    MetaJson = "{\"asset\":\"bank\"}",
+                }, ct);
+            }
+            catch { /* books must not block the recorded payment */ }
+        }
+
+        return SettlementPayResult.Ok(applied, payment.OutstandingAfter, payment.SettlementPaymentID);
+    }
+
+    private static string PartyLabel(Settlement s)
+    {
+        var party = SettlementMoney.PartyOf(s);
+        return party.Kind switch
+        {
+            SettlementPartyKind.Vendor => s.Vendor?.Name ?? $"Vendor {party.Id}",
+            SettlementPartyKind.Website => s.TargetWebsite?.BrandName ?? $"Website {party.Id}",
+            SettlementPartyKind.Supplier => s.Supplier?.Name ?? $"Supplier {party.Id}",
+            _ => $"S-{party.Id}",
+        };
     }
 }

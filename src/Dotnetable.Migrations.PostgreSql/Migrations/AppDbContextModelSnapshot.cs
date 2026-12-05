@@ -4079,6 +4079,12 @@ namespace Dotnetable.Migrations.PostgreSql.Migrations
                     b.Property<int>("JournalEntryID")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("PartyId")
+                        .HasColumnType("integer");
+
+                    b.Property<byte?>("PartyKind")
+                        .HasColumnType("smallint");
+
                     b.HasKey("JournalEntryLineID");
 
                     b.HasIndex(new[] { "ChartOfAccountID" }, "IX_JournalEntryLines_ChartOfAccountID");
@@ -7863,6 +7869,11 @@ namespace Dotnetable.Migrations.PostgreSql.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<decimal>("PaidAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(18, 4)")
+                        .HasDefaultValue(0m);
+
                     b.Property<DateTime?>("PaidAt")
                         .HasColumnType("datetime");
 
@@ -7979,6 +7990,97 @@ namespace Dotnetable.Migrations.PostgreSql.Migrations
                     b.HasIndex(new[] { "StockMovementID" }, "IX_SettlementItems_StockMovementID");
 
                     b.ToTable("SettlementItems");
+                });
+
+            modelBuilder.Entity("Dotnetable.Domain.Entities.SettlementPayment", b =>
+                {
+                    b.Property<int>("SettlementPaymentID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("SettlementPaymentID"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18, 4)");
+
+                    b.Property<int?>("BankAccountID")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("CreatedByMemberID")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CurrencyCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("character(3)")
+                        .IsFixedLength();
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<decimal>("OutstandingAfter")
+                        .HasColumnType("decimal(18, 4)");
+
+                    b.Property<decimal>("OutstandingBefore")
+                        .HasColumnType("decimal(18, 4)");
+
+                    b.Property<DateTime>("PaidAt")
+                        .HasColumnType("datetime");
+
+                    b.Property<int>("PartyId")
+                        .HasColumnType("integer");
+
+                    b.Property<byte>("PartyKind")
+                        .HasColumnType("smallint");
+
+                    b.Property<string>("PaymentRefNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("WebsiteID")
+                        .HasColumnType("integer");
+
+                    b.HasKey("SettlementPaymentID");
+
+                    b.HasIndex(new[] { "BankAccountID" }, "IX_SettlementPayments_BankAccountID");
+
+                    b.HasIndex(new[] { "CreatedByMemberID" }, "IX_SettlementPayments_CreatedByMemberID");
+
+                    b.HasIndex(new[] { "CurrencyCode" }, "IX_SettlementPayments_CurrencyCode");
+
+                    b.HasIndex(new[] { "WebsiteID", "PartyKind", "PartyId" }, "IX_SettlementPayments_Party");
+
+                    b.HasIndex(new[] { "WebsiteID" }, "IX_SettlementPayments_WebsiteID");
+
+                    b.ToTable("SettlementPayments");
+                });
+
+            modelBuilder.Entity("Dotnetable.Domain.Entities.SettlementPaymentAllocation", b =>
+                {
+                    b.Property<int>("SettlementPaymentAllocationID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("SettlementPaymentAllocationID"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18, 4)");
+
+                    b.Property<int>("SettlementID")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SettlementPaymentID")
+                        .HasColumnType("integer");
+
+                    b.HasKey("SettlementPaymentAllocationID");
+
+                    b.HasIndex(new[] { "SettlementID" }, "IX_SettlementPaymentAllocations_SettlementID");
+
+                    b.HasIndex(new[] { "SettlementPaymentID" }, "IX_SettlementPaymentAllocations_SettlementPaymentID");
+
+                    b.ToTable("SettlementPaymentAllocations");
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ShippingMethod", b =>
@@ -9284,6 +9386,22 @@ namespace Dotnetable.Migrations.PostgreSql.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<string>("MoadianLastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("MoadianReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("MoadianSentAt")
+                        .HasColumnType("datetime");
+
+                    b.Property<byte>("MoadianStatus")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((byte)0);
+
                     b.Property<decimal>("NetTotal")
                         .HasColumnType("decimal(18,4)");
 
@@ -9938,6 +10056,18 @@ namespace Dotnetable.Migrations.PostgreSql.Migrations
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
+
+                    b.Property<string>("MoadianApiBase")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("MoadianFiscalId")
+                        .HasMaxLength(22)
+                        .HasColumnType("character varying(22)");
+
+                    b.Property<string>("MoadianToken")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<string>("Mobile")
                         .IsRequired()
@@ -14312,6 +14442,58 @@ namespace Dotnetable.Migrations.PostgreSql.Migrations
                     b.Navigation("StockMovement");
                 });
 
+            modelBuilder.Entity("Dotnetable.Domain.Entities.SettlementPayment", b =>
+                {
+                    b.HasOne("Dotnetable.Domain.Entities.BankAccount", "BankAccount")
+                        .WithMany()
+                        .HasForeignKey("BankAccountID")
+                        .HasConstraintName("FK_SettlementPayments_BankAccounts");
+
+                    b.HasOne("Dotnetable.Domain.Entities.Member", "CreatedByMember")
+                        .WithMany()
+                        .HasForeignKey("CreatedByMemberID")
+                        .HasConstraintName("FK_SettlementPayments_Members");
+
+                    b.HasOne("Dotnetable.Domain.Entities.Currency", "Currency")
+                        .WithMany()
+                        .HasForeignKey("CurrencyCode")
+                        .IsRequired()
+                        .HasConstraintName("FK_SettlementPayments_Currencies");
+
+                    b.HasOne("Dotnetable.Domain.Entities.Website", "Website")
+                        .WithMany()
+                        .HasForeignKey("WebsiteID")
+                        .IsRequired()
+                        .HasConstraintName("FK_SettlementPayments_Websites");
+
+                    b.Navigation("BankAccount");
+
+                    b.Navigation("CreatedByMember");
+
+                    b.Navigation("Currency");
+
+                    b.Navigation("Website");
+                });
+
+            modelBuilder.Entity("Dotnetable.Domain.Entities.SettlementPaymentAllocation", b =>
+                {
+                    b.HasOne("Dotnetable.Domain.Entities.Settlement", "Settlement")
+                        .WithMany("PaymentAllocations")
+                        .HasForeignKey("SettlementID")
+                        .IsRequired()
+                        .HasConstraintName("FK_SettlementPaymentAllocations_Settlements");
+
+                    b.HasOne("Dotnetable.Domain.Entities.SettlementPayment", "SettlementPayment")
+                        .WithMany("Allocations")
+                        .HasForeignKey("SettlementPaymentID")
+                        .IsRequired()
+                        .HasConstraintName("FK_SettlementPaymentAllocations_SettlementPayments");
+
+                    b.Navigation("Settlement");
+
+                    b.Navigation("SettlementPayment");
+                });
+
             modelBuilder.Entity("Dotnetable.Domain.Entities.ShippingMethod", b =>
                 {
                     b.HasOne("Dotnetable.Domain.Entities.FileRecord", "LogoFile")
@@ -16126,7 +16308,14 @@ namespace Dotnetable.Migrations.PostgreSql.Migrations
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Settlement", b =>
                 {
+                    b.Navigation("PaymentAllocations");
+
                     b.Navigation("SettlementItems");
+                });
+
+            modelBuilder.Entity("Dotnetable.Domain.Entities.SettlementPayment", b =>
+                {
+                    b.Navigation("Allocations");
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ShippingMethod", b =>

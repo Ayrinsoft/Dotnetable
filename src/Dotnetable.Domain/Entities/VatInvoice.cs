@@ -69,6 +69,15 @@ public partial class VatInvoice
 
     public string? Note { get; set; }
 
+    /// <summary>0 not sent, 1 exported, 2 submitted, 3 accepted, 4 rejected.</summary>
+    public byte MoadianStatus { get; set; }
+
+    public string? MoadianReference { get; set; }
+
+    public DateTime? MoadianSentAt { get; set; }
+
+    public string? MoadianLastError { get; set; }
+
     public int? CreatedByMemberID { get; set; }
 
     public DateTime CreatedAt { get; set; }

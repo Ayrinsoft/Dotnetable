@@ -22,6 +22,10 @@ public sealed class VatInvoiceDto
     public decimal PayableTotal { get; init; }
     public bool PricesIncludeTax { get; init; }
     public string? Note { get; init; }
+    public byte MoadianStatus { get; init; }
+    public string? MoadianReference { get; init; }
+    public DateTime? MoadianSentAt { get; init; }
+    public string? MoadianLastError { get; init; }
 }
 
 public sealed class VatInvoiceLineDto

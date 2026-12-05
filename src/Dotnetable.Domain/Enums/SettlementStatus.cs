@@ -8,4 +8,6 @@ public enum SettlementStatus : byte
     Approved = 2,
     Paid = 3,
     Cancelled = 4,
+    /// <summary>Some of the obligation was paid. The rest stays open for the next settlement.</summary>
+    PartiallyPaid = 5,
 }

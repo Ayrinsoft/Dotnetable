@@ -35,6 +35,13 @@
     </MudGrid>
 </MudPaper>
 
+@if (_pnl?.ExcludedCurrencies.Count > 0)
+{
+    <MudAlert Severity="Severity.Warning" Class="mb-3" Dense="true">
+        @L["accounting.missing_rate", "These currencies have no exchange rate, so their journals were left out:"] @string.Join(", ", _pnl.ExcludedCurrencies)
+    </MudAlert>
+}
+
 @if (_loading)
 {
     <MudProgressLinear Indeterminate="true" />

@@ -5,6 +5,8 @@ CREATE TABLE [dbo].[JournalEntryLines] (
     [Debit]              DECIMAL (18, 4) NOT NULL,
     [Credit]             DECIMAL (18, 4) NOT NULL,
     [Description]        NVARCHAR (300)  NULL,
+    [PartyKind]          TINYINT         NULL,
+    [PartyId]            INT             NULL,
     CONSTRAINT [PK_JournalEntryLines] PRIMARY KEY CLUSTERED ([JournalEntryLineID] ASC),
     CONSTRAINT [FK_JournalEntryLines_ChartOfAccounts] FOREIGN KEY ([ChartOfAccountID]) REFERENCES [dbo].[ChartOfAccounts] ([ChartOfAccountID]),
     CONSTRAINT [FK_JournalEntryLines_JournalEntries] FOREIGN KEY ([JournalEntryID]) REFERENCES [dbo].[JournalEntries] ([JournalEntryID])

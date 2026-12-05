@@ -1,5 +1,6 @@
 @page "/finance/coa"
 @attribute [Authorize(Policy = RoleKeys.AccountingView)]
+@using Dotnetable.Application.Financial
 @using Dotnetable.Domain.Enums
 @inject IChartOfAccountService Coa
 @inject IWebsiteService WebsiteService
@@ -12,7 +13,7 @@
 <MudStack Row="true" Justify="Justify.SpaceBetween" Class="mb-4 flex-wrap gap-2">
     <MudStack Spacing="0">
         <MudText Typo="Typo.h5" Class="fw-bold">@L["accounting.coa", "Chart of accounts"]</MudText>
-        <MudText Typo="Typo.body2" Color="Color.Secondary">@L["accounting.coa_hint", "Seeded accounts stay on the books. Add your own income and expense accounts, then use them on a journal entry."]</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">@L["accounting.coa_hint", "Standard accounts are created automatically. Pick one by name and the code is filled in. Add your own code only for an account that is not in that list."]</MudText>
     </MudStack>
     @if (_isMaster)
     {
@@ -31,6 +32,15 @@ else
         <MudPaper Elevation="0" Class="app-card rounded-lg pa-4 mb-3">
             <MudText Typo="Typo.subtitle1" Class="mb-2">@(_editId == 0 ? L["accounting.coa_add", "New account"] : L["accounting.coa_edit", "Edit account"])</MudText>
             <MudGrid Spacing="2">
+                <MudItem xs="12">
+                    <MudSelect T="string" Value="_standard" ValueChanged="PickStandard" Label="@L["accounting.standard_account", "Standard account"]" Variant="Variant.Outlined" Disabled="_system" Clearable="true">
+                        @foreach (var account in Enum.GetValues<GlAccount>())
+                        {
+                            <MudSelectItem T="string" Value="@account.Code()">@account.Label()</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">@L["accounting.standard_help", "Choosing a standard account writes its code, name, and type. You do not have to remember the number."]</MudText>
+                </MudItem>
                 <MudItem xs="12" sm="4" md="2">
                     <MudTextField @bind-Value="_code" Label="@L["code", "Code"]" Variant="Variant.Outlined" MaxLength="20" Disabled="_system"
                                   HelperText="@L["accounting.coa_code_help", "Up to 20 characters. 6100 for rent, 6200 for salary."]" />
@@ -90,7 +100,7 @@ else
     private bool _loading = true, _isMaster, _canPost, _busy, _active = true, _system;
     private int _websiteId, _editId, _sort;
     private byte _type = (byte)GlAccountType.Expense;
-    private string _code = "", _name = "";
+    private string _code = "", _name = "", _standard = "";
     private List<Website> _websites = new();
     private List<ChartOfAccount> _flat = new();
 
@@ -124,10 +134,21 @@ else
         _editId = 0;
         _code = "";
         _name = "";
+        _standard = "";
         _type = (byte)GlAccountType.Expense;
         _active = true;
         _system = false;
         _sort = 0;
+    }
+
+    private void PickStandard(string? code)
+    {
+        _standard = code ?? "";
+        var known = GlAccounts.Find(_standard);
+        if (known is not GlAccount account) return;
+        _code = account.Code();
+        _name = account.NameEn();
+        _type = (byte)account.Type();
     }
 
     private async Task SaveAccountAsync()

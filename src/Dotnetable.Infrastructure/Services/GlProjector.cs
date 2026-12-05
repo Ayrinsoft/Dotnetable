@@ -1,6 +1,8 @@
 using Dotnetable.Application.DTOs;
 using Dotnetable.Application.Financial;
 using Dotnetable.Application.Interfaces;
+using Dotnetable.Domain.Entities;
+using Dotnetable.Domain.Enums;
 using Dotnetable.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -19,14 +21,17 @@ public class GlProjector : IGlProjector
     private readonly IChartOfAccountService _coa;
     private readonly IJournalService _journals;
     private readonly ILogger<GlProjector> _logger;
+    private readonly IAdminNotificationService? _notifications;
 
     public GlProjector(
-        IDbContextFactory<AppDbContext> contextFactory, IChartOfAccountService coa, IJournalService journals, ILogger<GlProjector> logger)
+        IDbContextFactory<AppDbContext> contextFactory, IChartOfAccountService coa, IJournalService journals, ILogger<GlProjector> logger,
+        IAdminNotificationService? notifications = null)
     {
         _contextFactory = contextFactory;
         _coa = coa;
         _journals = journals;
         _logger = logger;
+        _notifications = notifications;
     }
 
     public async Task ProjectEventGroupAsync(int websiteId, Guid eventGroupId, CancellationToken ct = default)
@@ -47,24 +52,27 @@ public class GlProjector : IGlProjector
             .Where(a => a.WebsiteID == websiteId && a.IsSystem)
             .ToDictionaryAsync(a => a.Code, a => a.ChartOfAccountID, StringComparer.OrdinalIgnoreCase, ct);
 
-        int Acc(string code) => accounts.TryGetValue(code, out var id) ? id : 0;
+        int Acc(GlAccount account) => accounts.TryGetValue(account.Code(), out var id) ? id : 0;
 
-        var cash = Acc("1100");
-        var bank = Acc("1200");
-        var inventory = Acc("1400");
-        var taxPay = Acc("2200");
-        var sales = Acc("4100");
-        var shippingInc = Acc("4200");
-        var markupInc = Acc("4300");
-        var otherInc = Acc("4400");
-        var cogs = Acc("5100");
-        var refunds = Acc("5400");
-        var vendorExp = Acc("5500");
-        var ap = Acc("2100");
-        var ar = Acc("1300");
-        var contractIncome = Acc("4500");
-        var contractFinancing = Acc("4510");
-        var contractCostAcc = Acc("5700");
+        var cash = Acc(GlAccount.Cash);
+        var bank = Acc(GlAccount.Bank);
+        var inventory = Acc(GlAccount.Inventory);
+        var taxPay = Acc(GlAccount.VatPayable);
+        var sales = Acc(GlAccount.Sales);
+        var shippingInc = Acc(GlAccount.ShippingIncome);
+        var markupInc = Acc(GlAccount.MarkupIncome);
+        var otherInc = Acc(GlAccount.OtherIncome);
+        var cogs = Acc(GlAccount.Cogs);
+        var refunds = Acc(GlAccount.RefundsAndDiscounts);
+        var vendorExp = Acc(GlAccount.VendorSettlements);
+        var ap = Acc(GlAccount.AccountsPayable);
+        var ar = Acc(GlAccount.AccountsReceivable);
+        var deposits = Acc(GlAccount.CustomerDeposits);
+        var gatewayExp = Acc(GlAccount.GatewayFees);
+        var opEx = Acc(GlAccount.OperatingExpenses);
+        var contractIncome = Acc(GlAccount.AgencyContractIncome);
+        var contractFinancing = Acc(GlAccount.AgencyFinancingIncome);
+        var contractCostAcc = Acc(GlAccount.AgencyContractCost);
 
         if (cash == 0 || sales == 0)
         {
@@ -75,93 +83,155 @@ public class GlProjector : IGlProjector
         var lines = new List<JournalLineDto>();
         decimal Sum(string type) => rows.Where(r => r.TransactionType == type).Sum(r => r.Amount);
 
-        var payment = Sum(FinancialTransactionTypes.CustomerPayment) + Sum(FinancialTransactionTypes.AdditionalCharge);
-        var refund = Sum(FinancialTransactionTypes.CustomerRefund);
+        var paymentIds = rows.Where(r => r.PaymentID is int).Select(r => r.PaymentID!.Value).Distinct().ToList();
+        var paymentRows = paymentIds.Count == 0
+            ? new Dictionary<int, Payment>()
+            : await _context.Payments.AsNoTracking().Where(p => paymentIds.Contains(p.PaymentID)).ToDictionaryAsync(p => p.PaymentID, ct);
+
+        int AssetFor(int? paymentId, string? meta)
+        {
+            if (meta != null && meta.Contains("\"asset\":\"wallet\"", StringComparison.Ordinal)) return deposits > 0 ? deposits : cash;
+            if (meta != null && meta.Contains("\"asset\":\"bank\"", StringComparison.Ordinal)) return bank > 0 ? bank : cash;
+            if (meta != null && meta.Contains("\"asset\":\"cash\"", StringComparison.Ordinal)) return cash;
+            if (paymentId is int pid && paymentRows.TryGetValue(pid, out var payment))
+            {
+                if (payment.Method == (byte)PaymentMethod.Wallet || payment.ClientWalletTransactionID is not null)
+                    return deposits > 0 ? deposits : cash;
+                if (payment.Method is (byte)PaymentMethod.BankTransfer or (byte)PaymentMethod.OnlineGateway || payment.BankAccountID is not null)
+                    return bank > 0 ? bank : cash;
+            }
+            return cash;
+        }
+
+        void DebitAsset(int? paymentId, string? meta, decimal amount, string description)
+        {
+            var account = AssetFor(paymentId, meta);
+            if (amount > 0 && account > 0) lines.Add(Dr(account, amount, description));
+        }
+
+        void CreditAsset(int? paymentId, string? meta, decimal amount, string description)
+        {
+            var account = AssetFor(paymentId, meta);
+            if (amount > 0 && account > 0) lines.Add(Cr(account, amount, description));
+        }
+
+        foreach (var row in rows.Where(r => r.TransactionType is FinancialTransactionTypes.CustomerPayment or FinancialTransactionTypes.AdditionalCharge))
+            DebitAsset(row.PaymentID, row.MetaJson, row.Amount, row.TransactionType == FinancialTransactionTypes.AdditionalCharge ? "Additional receipt" : "Customer receipt");
+
+        var received = rows.Where(r => r.TransactionType is FinancialTransactionTypes.CustomerPayment or FinancialTransactionTypes.AdditionalCharge).Sum(r => r.Amount);
         var ship = Sum(FinancialTransactionTypes.OrderShipping);
         var markup = Sum(FinancialTransactionTypes.OrderMarkup);
         var revenue = Sum(FinancialTransactionTypes.OrderLineRevenue);
-        // Analytical OrderLineCost at payment is product-margin memo only — GL inventory moves with warehouse.
         var inventoryCogs = Sum(FinancialTransactionTypes.InventoryCogs);
         var inventoryCogsRev = Sum(FinancialTransactionTypes.InventoryCogsReversal);
         var tax = Sum(FinancialTransactionTypes.OrderTax);
         var discount = Sum(FinancialTransactionTypes.OrderDiscount);
-        var vendorSettle = Sum(FinancialTransactionTypes.VendorSettlement) + Sum(FinancialTransactionTypes.SettlementPaid);
-        var returnShip = rows
-            .Where(r => r.TransactionType == FinancialTransactionTypes.ReturnShipping && r.Flow == FinancialFlow.Out)
-            .Sum(r => r.Amount);
-        var opEx = Acc("5600");
-        var gatewayFee = Sum(FinancialTransactionTypes.GatewayFee);
-
-        if (payment > 0)
+        var netSales = Math.Max(0, (revenue > 0 ? revenue : received) - discount);
+        if (received > 0)
         {
-            // Allocate cash credit to sales streams; leftover to sales.
-            var allocated = ship + markup + tax + revenue;
-            var salesCredit = revenue > 0 ? revenue : Math.Max(0, payment - ship - markup - tax);
-            if (salesCredit == 0 && allocated == 0)
-                salesCredit = payment;
-
-            lines.Add(Dr(cash, payment, "Customer receipts"));
-            if (ship > 0) lines.Add(Cr(shippingInc, ship, "Shipping income"));
-            if (markup > 0) lines.Add(Cr(markupInc, markup, "Markup income"));
-            if (tax > 0) lines.Add(Cr(taxPay, tax, "Tax payable"));
-            if (salesCredit > 0) lines.Add(Cr(sales, salesCredit, "Sales"));
-            // Balance residual
-            var creditSum = ship + markup + tax + salesCredit;
-            if (creditSum < payment)
-                lines.Add(Cr(otherInc > 0 ? otherInc : sales, payment - creditSum, "Other / residual income"));
-            else if (creditSum > payment)
+            var parts = new List<(int Account, decimal Amount, string Description)>();
+            if (ship > 0 && shippingInc > 0) parts.Add((shippingInc, ship, "Shipping income"));
+            if (markup > 0 && markupInc > 0) parts.Add((markupInc, markup, "Markup income"));
+            if (tax > 0 && taxPay > 0) parts.Add((taxPay, tax, "VAT payable"));
+            if (netSales > 0 && sales > 0) parts.Add((sales, netSales, "Sales"));
+            var partSum = parts.Sum(p => p.Amount);
+            if (partSum > received && partSum > 0)
             {
-                // Prefer reducing sales credit
-                // rebuild: only cash = sum of components capped
+                decimal assigned = 0;
+                for (var i = 0; i < parts.Count; i++)
+                {
+                    var share = i == parts.Count - 1
+                        ? received - assigned
+                        : Math.Round(parts[i].Amount * received / partSum, 4, MidpointRounding.AwayFromZero);
+                    assigned += share;
+                    parts[i] = (parts[i].Account, share, parts[i].Description);
+                }
             }
+            foreach (var part in parts.Where(p => p.Amount > 0))
+                lines.Add(Cr(part.Account, part.Amount, part.Description));
+            var credited = parts.Sum(p => p.Amount);
+            if (received - credited > 0.0001m)
+                lines.Add(Cr(otherInc > 0 ? otherInc : sales, received - credited, "Other income"));
         }
 
-        if (refund > 0)
+        foreach (var row in rows.Where(r => r.TransactionType == FinancialTransactionTypes.CustomerRefund))
         {
-            lines.Add(Dr(refunds, refund, "Customer refund"));
-            lines.Add(Cr(cash, refund, "Cash out refund"));
+            if (refunds > 0) lines.Add(Dr(refunds, row.Amount, "Customer refund"));
+            CreditAsset(row.PaymentID, row.MetaJson, row.Amount, "Refund paid");
         }
 
-        // COGS when goods leave warehouse (or non-WMS fulfill) — not at payment.
         if (inventoryCogs > 0 && cogs > 0 && inventory > 0)
         {
             lines.Add(Dr(cogs, inventoryCogs, "COGS (stock out)"));
             lines.Add(Cr(inventory, inventoryCogs, "Inventory issue"));
         }
 
-        // Sellable return restores inventory asset and reverses COGS.
         if (inventoryCogsRev > 0 && cogs > 0 && inventory > 0)
         {
             lines.Add(Dr(inventory, inventoryCogsRev, "Inventory return"));
             lines.Add(Cr(cogs, inventoryCogsRev, "COGS reverse"));
         }
 
-        if (discount > 0 && refunds > 0)
+        var productCost = Sum(FinancialTransactionTypes.ProductCost);
+        if (productCost > 0 && inventoryCogs <= 0 && cogs > 0 && ap > 0)
         {
-            // Already may be embedded in net sales; optional separate recognition skipped to avoid imbalance.
+            lines.Add(Dr(cogs, productCost, "Product cost"));
+            lines.Add(Cr(ap, productCost, "Product cost payable"));
         }
 
-        if (vendorSettle > 0 && vendorExp > 0 && ap > 0)
+        var vendorAccrual = Sum(FinancialTransactionTypes.VendorSettlement);
+        if (vendorAccrual > 0 && vendorExp > 0 && ap > 0)
         {
-            // Only when no CustomerPayment in same group (settlement-only groups)
-            if (payment <= 0)
-            {
-                lines.Add(Dr(vendorExp, vendorSettle, "Vendor settlement"));
-                lines.Add(Cr(ap, vendorSettle, "Accounts payable"));
-            }
+            lines.Add(Dr(vendorExp, vendorAccrual, "Vendor settlement"));
+            lines.Add(Cr(ap, vendorAccrual, "Accounts payable"));
         }
 
-        if (returnShip > 0 && opEx > 0)
+        var vendorReversal = Sum(FinancialTransactionTypes.VendorSettlementReversal);
+        if (vendorReversal > 0 && vendorExp > 0 && ap > 0)
+        {
+            lines.Add(Dr(ap, vendorReversal, "Vendor settlement reversed"));
+            lines.Add(Cr(vendorExp, vendorReversal, "Vendor settlement reversed"));
+        }
+
+        foreach (var row in rows.Where(r => r.TransactionType == FinancialTransactionTypes.SettlementPaid))
+        {
+            if (ap > 0) lines.Add(Dr(ap, row.Amount, "Vendor settlement paid"));
+            CreditAsset(null, row.MetaJson ?? "{\"asset\":\"bank\"}", row.Amount, "Bank out vendor settlement");
+        }
+
+        var returnShip = rows
+            .Where(r => r.TransactionType == FinancialTransactionTypes.ReturnShipping && r.Flow == FinancialFlow.Out)
+            .Sum(r => r.Amount);
+        if (returnShip > 0 && opEx > 0 && cash > 0)
         {
             lines.Add(Dr(opEx, returnShip, "Return shipping"));
             lines.Add(Cr(cash, returnShip, "Cash out return shipping"));
         }
 
-        // The customer paid the invoice in full. The gateway kept its fee, so cash is net of that cost.
-        if (gatewayFee > 0 && opEx > 0 && cash > 0)
+        foreach (var row in rows.Where(r => r.TransactionType == FinancialTransactionTypes.GatewayFee))
         {
-            lines.Add(Dr(opEx, gatewayFee, "Payment gateway fee"));
-            lines.Add(Cr(cash, gatewayFee, "Gateway fee withheld"));
+            if (gatewayExp > 0) lines.Add(Dr(gatewayExp, row.Amount, "Payment gateway fee"));
+            CreditAsset(row.PaymentID, row.MetaJson, row.Amount, "Gateway fee withheld");
+        }
+
+        foreach (var row in rows.Where(r => r.TransactionType == FinancialTransactionTypes.GatewayFeeReversal))
+        {
+            DebitAsset(row.PaymentID, row.MetaJson, row.Amount, "Gateway fee returned");
+            if (gatewayExp > 0) lines.Add(Cr(gatewayExp, row.Amount, "Gateway fee reversed"));
+        }
+
+        var walletIn = Sum(FinancialTransactionTypes.WalletDeposit);
+        if (walletIn > 0 && cash > 0 && deposits > 0)
+        {
+            lines.Add(Dr(cash, walletIn, "Wallet top-up"));
+            lines.Add(Cr(deposits, walletIn, "Customer deposit"));
+        }
+
+        var walletOut = Sum(FinancialTransactionTypes.WalletWithdrawal);
+        if (walletOut > 0 && deposits > 0)
+        {
+            lines.Add(Dr(deposits, walletOut, "Wallet withdrawal"));
+            lines.Add(Cr(bank > 0 ? bank : cash, walletOut, "Wallet paid out"));
         }
 
         var contractRevenue = Sum(FinancialTransactionTypes.AgencyContractRevenue);
@@ -222,27 +292,18 @@ public class GlProjector : IGlProjector
         lines = CollapseLines(lines);
         var debit = lines.Sum(l => l.Debit);
         var credit = lines.Sum(l => l.Credit);
-        if (debit <= 0 || debit != credit)
+        if (lines.Count == 0 || debit <= 0)
+            return;
+        if (debit != credit)
         {
-            // Force balance residual to equity/other
-            var diff = debit - credit;
-            if (diff > 0 && otherInc > 0)
-                lines.Add(Cr(otherInc, diff, "Balancing credit"));
-            else if (diff < 0 && refunds > 0)
-                lines.Add(Dr(refunds, -diff, "Balancing debit"));
-            lines = CollapseLines(lines);
-            debit = lines.Sum(l => l.Debit);
-            credit = lines.Sum(l => l.Credit);
-            if (debit <= 0 || debit != credit)
-            {
-                _logger.LogWarning("GL project unbalanced for {Key}: D={Debit} C={Credit}", sourceKey, debit, credit);
-                return;
-            }
+            await FailAsync(websiteId, sourceKey, $"Journal does not balance (debit {debit}, credit {credit}).", ct);
+            return;
         }
 
         var reportTax = rows.All(r => r.ReportToTax);
         var currency = rows[0].CurrencyCode;
         var date = rows.Min(r => r.OccurredDate);
+        await _coa.EnsurePeriodForDateAsync(websiteId, date, ct);
 
         var description = $"Ledger {eventGroupId:N}";
         if (description.Length > 48)
@@ -252,13 +313,30 @@ public class GlProjector : IGlProjector
             "FinancialLedger", sourceKey, ct);
         if (!ok || entry is null)
         {
-            _logger.LogWarning("GL draft failed {Key}: {Error}", sourceKey, err);
+            await FailAsync(websiteId, sourceKey, err ?? "The journal draft was not created.", ct);
             return;
         }
 
         var post = await _journals.PostAsync(entry.JournalEntryID, null, ct);
         if (!post.Success)
-            _logger.LogWarning("GL post failed {Key}: {Error}", sourceKey, post.Error);
+            await FailAsync(websiteId, sourceKey, post.Error ?? "The journal was not posted.", ct);
+    }
+
+    private async Task FailAsync(int websiteId, string sourceKey, string error, CancellationToken ct)
+    {
+        _logger.LogWarning("GL project failed {Key}: {Error}", sourceKey, error);
+        if (_notifications is null) return;
+        try
+        {
+            await _notifications.NotifySiteAdminsAsync(
+                websiteId, AdminNotificationType.AccountingBooks,
+                "Journal was not posted",
+                error, "/finance/journals", null, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "GL failure notice was not sent for {Key}", sourceKey);
+        }
     }
 
     public async Task ProjectLedgerEntryAsync(long financialLedgerEntryId, CancellationToken ct = default)

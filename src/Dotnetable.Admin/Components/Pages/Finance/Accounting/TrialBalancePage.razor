@@ -35,6 +35,13 @@
     </MudGrid>
 </MudPaper>
 
+@if (_excluded.Count > 0)
+{
+    <MudAlert Severity="Severity.Warning" Class="mb-3" Dense="true">
+        @L["accounting.missing_rate", "These currencies have no exchange rate, so their journals were left out:"] @string.Join(", ", _excluded)
+    </MudAlert>
+}
+
 @if (_loading)
 {
     <MudProgressLinear Indeterminate="true" />
@@ -81,6 +88,7 @@ else
     private DateTime? _from = new DateTime(DateTime.Today.Year, 1, 1);
     private DateTime? _to = DateTime.Today;
     private List<TrialBalanceRowDto> _rows = new();
+    private List<string> _excluded = new();
 
     protected override async Task OnInitializedAsync()
     {
@@ -98,8 +106,10 @@ else
     {
         if (_websiteId <= 0 || _from is null || _to is null) return;
         _loading = true;
-        _rows = (await Reports.GetTrialBalanceAsync(
-            _websiteId, DateOnly.FromDateTime(_from.Value), DateOnly.FromDateTime(_to.Value), _taxOnly)).ToList();
+        var report = await Reports.GetTrialBalanceAsync(
+            _websiteId, DateOnly.FromDateTime(_from.Value), DateOnly.FromDateTime(_to.Value), _taxOnly);
+        _rows = report.Rows.ToList();
+        _excluded = report.ExcludedCurrencies.ToList();
         _loading = false;
     }
 

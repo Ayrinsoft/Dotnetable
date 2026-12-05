@@ -21,6 +21,8 @@ public sealed class JournalLineDto
     public decimal Debit { get; set; }
     public decimal Credit { get; set; }
     public string? Description { get; set; }
+    public byte? PartyKind { get; set; }
+    public int? PartyId { get; set; }
 }
 
 public sealed class JournalEntryDto
@@ -41,6 +43,13 @@ public sealed class JournalEntryDto
     public decimal TotalDebit { get; init; }
     public decimal TotalCredit { get; init; }
     public IReadOnlyList<JournalLineDto> Lines { get; init; } = Array.Empty<JournalLineDto>();
+}
+
+public sealed class TrialBalanceReportDto
+{
+    public string CurrencyCode { get; init; } = "";
+    public IReadOnlyList<TrialBalanceRowDto> Rows { get; init; } = Array.Empty<TrialBalanceRowDto>();
+    public IReadOnlyList<string> ExcludedCurrencies { get; init; } = Array.Empty<string>();
 }
 
 public sealed class TrialBalanceRowDto
@@ -64,4 +73,21 @@ public sealed class ProfitAndLossDto
     public decimal TotalIncome { get; init; }
     public decimal TotalExpenses { get; init; }
     public decimal NetProfit { get; init; }
+    public IReadOnlyList<string> ExcludedCurrencies { get; init; } = Array.Empty<string>();
+}
+
+public sealed class BalanceSheetDto
+{
+    public DateOnly Through { get; init; }
+    public string CurrencyCode { get; init; } = "";
+    public IReadOnlyList<TrialBalanceRowDto> Assets { get; init; } = Array.Empty<TrialBalanceRowDto>();
+    public IReadOnlyList<TrialBalanceRowDto> Liabilities { get; init; } = Array.Empty<TrialBalanceRowDto>();
+    public IReadOnlyList<TrialBalanceRowDto> Equity { get; init; } = Array.Empty<TrialBalanceRowDto>();
+    public decimal TotalAssets { get; init; }
+    public decimal TotalLiabilities { get; init; }
+    public decimal TotalEquity { get; init; }
+    /// <summary>Income minus expenses still open on the books through this date.</summary>
+    public decimal CurrentEarnings { get; init; }
+    public decimal Difference { get; init; }
+    public IReadOnlyList<string> ExcludedCurrencies { get; init; } = Array.Empty<string>();
 }

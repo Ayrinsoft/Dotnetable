@@ -109,6 +109,15 @@ public partial class Website
     /// <summary>Seller commercial registration number.</summary>
     public string? SellerRegistrationNumber { get; set; }
 
+    /// <summary>شناسه یکتای حافظه مالیاتی for the سامانه مودیان file.</summary>
+    public string? MoadianFiscalId { get; set; }
+
+    /// <summary>Connector that accepts the invoice JSON and returns a reference. Empty until the site is ready to send.</summary>
+    public string? MoadianApiBase { get; set; }
+
+    /// <summary>Bearer token for <see cref="MoadianApiBase"/>. Stored encrypted with the other setting secrets.</summary>
+    public string? MoadianToken { get; set; }
+
     /// <summary>
     /// When true, checkout may offer cash-on-delivery (pay for goods on delivery) for shipping methods that support COD.
     /// When false, COD shipping options are hidden even if a method has SupportsCod.

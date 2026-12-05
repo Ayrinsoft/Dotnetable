@@ -10,7 +10,7 @@
 
 <MudText Typo="Typo.h5" Class="fw-bold mb-2">@L["accounting.tax_recon", "Tax reconciliation"]</MudText>
 <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-    @L["accounting.tax_recon_hint", "Compares document tax (orders/settlements with ReportToTax), operational ledger tax components, and GL tax-payable movement."]
+    @L["accounting.tax_recon_hint", "Compares tax on issued VAT invoices with VAT payable (2200). Payroll tax (2250) is shown on its own and is not part of VAT."]
 </MudText>
 
 @if (_isMaster)
@@ -37,15 +37,11 @@
 {
     <MudPaper Class="app-card rounded-lg pa-4">
         <MudStack Spacing="2">
-            <MudStack Row="true" Justify="Justify.SpaceBetween"><MudText>@L["accounting.order_tax", "Order tax (ReportToTax)"]</MudText><MudText>@_dto.OrderTaxTotal.ToString("0.##")</MudText></MudStack>
-            <MudStack Row="true" Justify="Justify.SpaceBetween"><MudText>@L["accounting.settlement_tax", "Settlement tax"]</MudText><MudText>@_dto.SettlementTaxTotal.ToString("0.##")</MudText></MudStack>
-            <MudStack Row="true" Justify="Justify.SpaceBetween"><MudText>@L["accounting.doc_tax", "Document total"]</MudText><MudText Typo="Typo.subtitle1">@_dto.DocumentTaxTotal.ToString("0.##")</MudText></MudStack>
+            <MudStack Row="true" Justify="Justify.SpaceBetween"><MudText>@L["accounting.issued_vat", "Issued VAT invoices"]</MudText><MudText>@_dto.IssuedVatTax.ToString("0.##")</MudText></MudStack>
+            <MudStack Row="true" Justify="Justify.SpaceBetween"><MudText>@L["accounting.gl_vat", "VAT payable (2200)"]</MudText><MudText>@_dto.GlVatPayableMovement.ToString("0.##")</MudText></MudStack>
+            <MudStack Row="true" Justify="Justify.SpaceBetween"><MudText>@L["accounting.diff_vat", "Difference"]</MudText><MudText Typo="Typo.subtitle1">@_dto.DiffVat.ToString("0.##")</MudText></MudStack>
             <MudDivider />
-            <MudStack Row="true" Justify="Justify.SpaceBetween"><MudText>@L["accounting.ledger_tax", "L1 OrderTax components"]</MudText><MudText>@_dto.LedgerTaxComponentTotal.ToString("0.##")</MudText></MudStack>
-            <MudStack Row="true" Justify="Justify.SpaceBetween"><MudText>@L["accounting.gl_tax", "GL tax payable (2200)"]</MudText><MudText>@_dto.GlTaxPayableMovement.ToString("0.##")</MudText></MudStack>
-            <MudDivider />
-            <MudStack Row="true" Justify="Justify.SpaceBetween"><MudText>@L["accounting.diff_ledger", "Diff L1 vs docs"]</MudText><MudText>@_dto.DiffLedgerVsDocuments.ToString("0.##")</MudText></MudStack>
-            <MudStack Row="true" Justify="Justify.SpaceBetween"><MudText>@L["accounting.diff_gl", "Diff GL vs docs"]</MudText><MudText>@_dto.DiffGlVsDocuments.ToString("0.##")</MudText></MudStack>
+            <MudStack Row="true" Justify="Justify.SpaceBetween"><MudText>@L["accounting.payroll_tax", "Payroll tax payable (2250)"]</MudText><MudText>@_dto.PayrollTaxMovement.ToString("0.##")</MudText></MudStack>
         </MudStack>
     </MudPaper>
 }

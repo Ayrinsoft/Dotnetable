@@ -215,5 +215,33 @@ public class VendorCreditSettlementTests : IDisposable
         settlement.ExchangeRateUsdToSettle.Should().Be(1350);
     }
 
+    [Fact]
+    public async Task ReverseHostOrder_CancelsUnpaidSellerSettlement()
+    {
+        await _service.SettleHostOrderAsync(50);
+        await _service.ReverseHostOrderAsync(50);
+
+        var settlement = await _context.Settlements.SingleAsync();
+        settlement.Status.Should().Be((byte)SettlementStatus.Cancelled);
+    }
+
+    [Fact]
+    public async Task ReverseHostOrder_DropsOnlyTheUnpaidRemainder()
+    {
+        await _service.SettleHostOrderAsync(50);
+        var settlement = await _context.Settlements.SingleAsync();
+        settlement.PaidAmount = 800_000;
+        settlement.Status = (byte)SettlementStatus.PartiallyPaid;
+        await _context.SaveChangesAsync();
+
+        await _service.ReverseHostOrderAsync(50);
+
+        _context.ChangeTracker.Clear();
+        var updated = await _context.Settlements.SingleAsync();
+        updated.Status.Should().Be((byte)SettlementStatus.Paid);
+        updated.SourceTotalAmount.Should().Be(800_000);
+        updated.PaidAmount.Should().Be(800_000);
+    }
+
     public void Dispose() => _context.Dispose();
 }
