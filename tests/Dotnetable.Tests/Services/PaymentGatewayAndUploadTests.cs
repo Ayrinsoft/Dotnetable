@@ -1,5 +1,6 @@
 using Dotnetable.Application.DTOs;
 using Dotnetable.Application.Interfaces;
+using Dotnetable.Application.Payments;
 using Dotnetable.Application.Security;
 using Dotnetable.Infrastructure.Payments;
 using FluentAssertions;
@@ -20,9 +21,9 @@ public class PaymentGatewayAndUploadTests
     [Fact]
     public void IranianAggregators_DeclareTheUnitTheyActuallyBillIn()
     {
-        // The shop prices in Toman. Most Iranian aggregators bill in Rial (×10) and PayPing does not,
-        // so the unit is declared per provider — assuming one for all of them charges a customer ten
-        // times too much or too little, and both directions are unrecoverable in practice.
+        // The shop stores Rial. These aggregators bill in Rial and are sent the stored number as-is.
+        // PayPing bills in the major unit. Multiplying every Iranian gateway by ten would charge
+        // ten times too much.
         new ZarinpalGatewayProvider(HttpClients).AmountUnit.Should().Be(GatewayAmountUnit.Rial);
         new ZibalGatewayProvider(HttpClients).AmountUnit.Should().Be(GatewayAmountUnit.Rial);
         new IdPayGatewayProvider(HttpClients).AmountUnit.Should().Be(GatewayAmountUnit.Rial);
@@ -37,6 +38,94 @@ public class PaymentGatewayAndUploadTests
     {
         new StripeGatewayProvider(HttpClients).AmountUnit.Should().Be(GatewayAmountUnit.Minor);
         new PayPalGatewayProvider(HttpClients).AmountUnit.Should().Be(GatewayAmountUnit.Major);
+        new YapiKrediGatewayProvider(HttpClients).AmountUnit.Should().Be(GatewayAmountUnit.Minor);
+    }
+
+    [Fact]
+    public void IrrIsSentAsStored_AndTomanIsMultipliedByTen()
+    {
+        GatewayMoney.ToGatewayAmount(GatewayAmountUnit.Rial, 49_999m, "IRR").Should().Be(49_999);
+        GatewayMoney.ToGatewayAmount(GatewayAmountUnit.Rial, 4_999m, "IRT").Should().Be(49_990);
+        GatewayMoney.ToGatewayAmount(GatewayAmountUnit.Major, 49_999m, "IRR").Should().Be(49_999);
+        GatewayMoney.FromGatewayAmount(GatewayAmountUnit.Rial, 49_990m, "IRT").Should().Be(4_999m);
+    }
+
+    [Fact]
+    public void SandboxCeiling_RejectsAHighTestAmount()
+    {
+        GatewayMoney.SandboxRejection(49_999m, "IRR").Should().BeNull();
+        GatewayMoney.SandboxRejection(50_000m, "IRR").Should().NotBeNull();
+        GatewayMoney.SandboxRejection(4_999m, "IRT").Should().BeNull();
+        GatewayMoney.SandboxRejection(5_000m, "TOMAN").Should().NotBeNull();
+        GatewayMoney.SandboxRejection(9.99m, "TRY").Should().BeNull();
+        GatewayMoney.SandboxRejection(10m, "TRY").Should().NotBeNull();
+        GatewayMoney.SandboxRejection(0.99m, "USD").Should().BeNull();
+        GatewayMoney.SandboxRejection(1m, "EUR").Should().NotBeNull();
+        GatewayMoney.SandboxRejection(1_000_000m, null).Should().NotBeNull();
+    }
+
+    [Fact]
+    public void IbanSplit_LastShareAbsorbsTheRemainder_AndMustTotalOneHundred()
+    {
+        var shares = new List<GatewayIbanShare>
+        {
+            new() { Iban = "IR1", Percent = 33.33m },
+            new() { Iban = "IR2", Percent = 66.67m },
+        };
+        GatewayMoney.SharesError(shares).Should().BeNull();
+        var split = GatewayMoney.Split(100, shares);
+        split.Should().HaveCount(2);
+        split.Sum(s => s.Amount).Should().Be(100);
+        split[^1].Iban.Should().Be("IR2");
+
+        GatewayMoney.SharesError([new GatewayIbanShare { Iban = "IR1", Percent = 40 }])
+            .Should().NotBeNull();
+        GatewayMoney.SharesError([]).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Sandbox_RefusesALargeRialAmountBeforeTheBankIsCalled()
+    {
+        var ctx = new PaymentGatewayContext
+        {
+            IsSandbox = true,
+            SettingsJson = """{"merchantId":"abc"}""",
+        };
+        var result = await new ZarinpalGatewayProvider(HttpClients).InitiateAsync(
+            ctx, new GatewayPaymentRequest(1, 50_000m, "IRR", "1", "https://shop.test/cb"));
+
+        result.Success.Should().BeFalse();
+        result.Error.Should().Contain("Sandbox");
+    }
+
+    [Fact]
+    public async Task AGatewayThatCannotSplit_RefusesIbanShares()
+    {
+        var ctx = new PaymentGatewayContext
+        {
+            IsSandbox = true,
+            SettingsJson = """{"merchant":"x","ibans":[{"iban":"IR1","percent":100}]}""",
+        };
+        var result = await new ZibalGatewayProvider(HttpClients).InitiateAsync(
+            ctx, new GatewayPaymentRequest(1, 1_000m, "IRR", "1", "https://shop.test/cb"));
+
+        result.Success.Should().BeFalse();
+        result.Error.Should().Contain("IBAN");
+    }
+
+    [Fact]
+    public async Task ZarinPal_RefusesAPartialSameCardRefundBeforeCallingTheBank()
+    {
+        var ctx = new PaymentGatewayContext
+        {
+            SettingsJson = """{"merchantId":"abc","srtm":true}""",
+        };
+        var result = await new ZarinpalGatewayProvider(HttpClients).RefundAsync(
+            ctx, new GatewayRefundRequest("A1", null, 10m, "IRR", null, 1, 100m));
+
+        result.Success.Should().BeFalse();
+        result.Supported.Should().BeTrue();
+        result.Error.Should().Contain("whole charge");
     }
 
     [Fact]
@@ -138,6 +227,12 @@ public class PaymentGatewayAndUploadTests
         new PayPingGatewayProvider(HttpClients),
         new StripeGatewayProvider(HttpClients),
         new PayPalGatewayProvider(HttpClients),
+        new SamanGatewayProvider(HttpClients),
+        new MellatGatewayProvider(HttpClients),
+        new YapiKrediGatewayProvider(HttpClients),
+        new DigiPayGatewayProvider(HttpClients),
+        new SnappPayGatewayProvider(HttpClients),
+        new TorobPayGatewayProvider(HttpClients),
         new GenericRedirectGatewayProvider(HttpClients),
     ];
 

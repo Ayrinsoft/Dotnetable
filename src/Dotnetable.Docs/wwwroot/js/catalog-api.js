@@ -1233,7 +1233,7 @@ window.DOCS_API = {
             en: "Online gateway redirect, wallet pay, offline bank accounts, upload receipt, payment status.",
             fa: "پرداخت آنلاین با درگاه، پرداخت با کیف پول، حساب‌های بانکی آفلاین، آپلود فیش، وضعیت پرداخت.",
           },
-          relatedAdmin: ["payments", "bank-accounts", "wallets"],
+          relatedAdmin: ["payments", "payment-gateways", "bank-accounts", "wallets"],
           related: ["orders", "wallet", "checkout"],
           sections: [
             {
@@ -1244,8 +1244,8 @@ window.DOCS_API = {
                   fa: "**۱.** `GET /api/Payments/gateways` — درگاه‌هایی که این سایت تنظیم کرده و واقعاً می‌تواند با آن‌ها پول بگیرد. درگاه بدون اعتبارنامه هرگز فهرست نمی‌شود.",
                 },
                 {
-                  en: "**2.** `POST /api/Payments/online/start` — creates a pending `Payment` and returns `redirectUrl`. Send the payer there. `returnUrl` must be an absolute URL on **this website's own host**, or the call is refused.",
-                  fa: "**۲.** `POST /api/Payments/online/start` — یک `Payment` در وضعیت pending می‌سازد و `redirectUrl` برمی‌گرداند. پرداخت‌کننده را به آنجا بفرستید. `returnUrl` باید URL مطلق روی **هاست خود همین سایت** باشد وگرنه رد می‌شود.",
+                  en: "**2.** `POST /api/Payments/online/start` — creates a pending `Payment` and returns `redirectUrl`, `method` and `fields`. For `GET` (ZarinPal, Saman, DigiPay, Snapp Pay, Torob Pay) send the payer to `redirectUrl`. For `POST` (Mellat, Yapi Kredi) submit `fields` as a form to `redirectUrl`. `returnUrl` must be an absolute URL on **this website's own host**, or the call is refused. Card fields are only for Yapi Kredi, are sent once, and are not stored.",
+                  fa: "**۲.** `POST /api/Payments/online/start` — یک `Payment` در وضعیت pending می‌سازد و `redirectUrl`، `method` و `fields` برمی‌گرداند. برای `GET` (زرین‌پال، سامان، دیجی‌پی، اسنپ‌پی، ترب‌پی) پرداخت‌کننده را به `redirectUrl` بفرستید. برای `POST` (ملت، یاپیکردی) `fields` را به صورت فرم به `redirectUrl` بفرستید. `returnUrl` باید URL مطلق روی **هاست خود همین سایت** باشد وگرنه رد می‌شود. فیلدهای کارت فقط برای یاپیکردی است، یک‌بار فرستاده می‌شود و ذخیره نمی‌شود.",
                 },
                 {
                   en: "**3.** The gateway sends the payer back to your `returnUrl`. Forward what it sent (query string and/or form) to `/api/Payments/online/callback`. The API then asks the gateway **server to server** whether the money actually moved, and only marks the order paid on that answer.",
@@ -1264,20 +1264,20 @@ window.DOCS_API = {
               title: { en: "Supported gateways", fa: "درگاه‌های پشتیبانی‌شده" },
               items: [
                 {
-                  en: "**Iranian:** ZarinPal, Zibal, IDPay, NextPay, Pay.ir, PayPing.",
-                  fa: "**ایرانی:** زرین‌پال، زیبال، آیدی‌پی، نکست‌پی، pay.ir، پی‌پینگ.",
+                  en: "**Iranian:** ZarinPal, Zibal, IDPay, NextPay, Pay.ir, PayPing, Saman (SEP), Bank Mellat, DigiPay, Snapp Pay, Torob Pay.",
+                  fa: "**ایرانی:** زرین‌پال، زیبال، آیدی‌پی، نکست‌پی، pay.ir، پی‌پینگ، سامان، بانک ملت، دیجی‌پی، اسنپ‌پی، ترب‌پی.",
                 },
                 {
-                  en: "**International:** Stripe (hosted Checkout), PayPal (Orders v2).",
-                  fa: "**بین‌المللی:** Stripe (Checkout میزبان‌شده)، PayPal (Orders v2).",
+                  en: "**International:** Stripe (hosted Checkout), PayPal (Orders v2), Yapi Kredi (TRY, USD, EUR, GBP). Yapi Kredi needs the card on the start call and the shop server's IP whitelisted at the bank. The card is not stored.",
+                  fa: "**بین‌المللی:** Stripe (Checkout میزبان‌شده)، PayPal (Orders v2)، یاپیکردی (TRY، USD، EUR، GBP). یاپیکردی کارت را روی شروع پرداخت می‌خواهد و IP سرور فروشگاه باید در بانک مجاز باشد. کارت ذخیره نمی‌شود.",
                 },
                 {
                   en: "**Custom HTTP gateway** — any PSP whose start/verify calls are plain HTTP can be wired up from Admin alone by filling in URLs, bodies and headers, with no new build.",
                   fa: "**درگاه HTTP سفارشی** — هر PSP که فراخوانی شروع/تأیید آن HTTP ساده باشد، فقط با پر کردن آدرس‌ها، بدنه و هدرها در ادمین اضافه می‌شود، بدون نیاز به بیلد جدید.",
                 },
                 {
-                  en: "Amounts are converted per gateway: most Iranian aggregators bill in **Rial** while the shop prices in Toman, PayPing bills in Toman, Stripe in minor units. The storefront always sends the order total in the site currency and the gateway's own unit is applied server-side.",
-                  fa: "مبلغ برای هر درگاه تبدیل می‌شود: بیشتر واسط‌های ایرانی به **ریال** صورتحساب می‌دهند در حالی که فروشگاه به تومان قیمت می‌گذارد، پی‌پینگ به تومان، و Stripe به واحد خرد. استورفرانت همیشه جمع سفارش را به ارز سایت می‌فرستد و واحد درگاه سمت سرور اعمال می‌شود.",
+                  en: "The storefront sends the order total in the site currency. Iranian shops store **Rial** (`IRR`), and a Rial gateway receives that number as-is. An `IRT` or `TOMAN` amount is multiplied by ten. PayPing expects the major unit and is not multiplied. Stripe and Yapi Kredi use minor units. Test mode refuses a high amount before the bank is called: under 50,000 Rial, under 5,000 Toman, under 10 TRY, and under 1 for USD, EUR, GBP and other majors. Live mode accepts any amount.",
+                  fa: "استورفرانت جمع سفارش را به ارز سایت می‌فرستد. فروشگاه ایرانی **ریال** (`IRR`) ذخیره می‌کند و درگاه ریالی همان عدد را می‌گیرد. مبلغ `IRT` یا `TOMAN` در ده ضرب می‌شود. پی‌پینگ واحد اصلی را می‌خواهد و ضرب نمی‌شود. Stripe و یاپیکردی واحد خرد می‌گیرند. حالت تست قبل از تماس با بانک مبلغ بالا را رد می‌کند: زیر ۵۰هزار ریال، زیر ۵هزار تومان، زیر ۱۰ لیر، و زیر ۱ برای دلار و یورو و پوند و بقیه ارزهای اصلی. حالت واقعی هر مبلغی را می‌پذیرد.",
                 },
               ],
             },
@@ -1315,13 +1315,21 @@ window.DOCS_API = {
                   gatewayId: 3,
                   returnUrl: "https://shop.example.com/checkout/callback",
                 },
+                note: {
+                  en: "Optional card fields `cardNumber`, `expireMonth`, `expireYear`, `cvv`, `cardHolder` are sent only for Yapi Kredi and are not stored.",
+                  fa: "فیلدهای اختیاری `cardNumber`، `expireMonth`، `expireYear`، `cvv`، `cardHolder` فقط برای یاپیکردی فرستاده می‌شوند و ذخیره نمی‌شوند.",
+                },
               },
               response: {
                 status: 200,
-                body: { redirectUrl: "https://payment.zarinpal.com/pg/StartPay/A0000000000000000000000000000123" },
+                body: {
+                  redirectUrl: "https://payment.zarinpal.com/pg/StartPay/A0000000000000000000000000000123",
+                  method: "GET",
+                  fields: null,
+                },
                 note: {
-                  en: "The order is untouched here — it stays PendingPayment until the callback verifies. **400** when the order is not yours, not awaiting payment, or `returnUrl` is not on this website's host.",
-                  fa: "سفارش اینجا دست‌نخورده می‌ماند و تا تأیید callback در PendingPayment است. **400** وقتی سفارش مال شما نیست، در انتظار پرداخت نیست، یا `returnUrl` روی هاست این سایت نیست.",
+                  en: "When `method` is `POST`, submit `fields` as a browser form to `redirectUrl` (Mellat sends `RefId`; Yapi Kredi sends the Posnet form fields). The order stays PendingPayment until the callback verifies. **400** when the order is not yours, not awaiting payment, the amount is too high for test mode, or `returnUrl` is not on this website's host.",
+                  fa: "وقتی `method` برابر `POST` است، `fields` را به صورت فرم مرورگر به `redirectUrl` بفرستید (ملت `RefId` می‌فرستد؛ یاپیکردی فیلدهای فرم Posnet را). سفارش تا تأیید callback در PendingPayment می‌ماند. **400** وقتی سفارش مال شما نیست، در انتظار پرداخت نیست، مبلغ برای حالت تست بالاست، یا `returnUrl` روی هاست این سایت نیست.",
                 },
               },
             },
@@ -1340,8 +1348,8 @@ window.DOCS_API = {
               request: {
                 body: { Authority: "A0000000000000000000000000000123", Status: "OK" },
                 note: {
-                  en: "Pass through whatever the gateway sent; field names differ per PSP and the matching provider picks the ones it needs.",
-                  fa: "هرچه درگاه فرستاده را عیناً بدهید؛ نام فیلدها در هر PSP فرق دارد و provider مربوطه خودش موردنیازش را برمی‌دارد.",
+                  en: "Pass through whatever the gateway sent. The payment is found by Authority, authority, trackId, token, trans_id, id, session_id, refId, providerId, ResNum, Xid, paymentToken or trackingCode. Do not send Saman's RefNum as the lookup key; the stored handle is the shop payment id.",
+                  fa: "هرچه درگاه فرستاده را عیناً بدهید. پرداخت با Authority، authority، trackId، token، trans_id، id، session_id، refId، providerId، ResNum، Xid، paymentToken یا trackingCode پیدا می‌شود. RefNum سامان را کلید جستجو نگذارید؛ شناسه ذخیره‌شده همان شناسه پرداخت فروشگاه است.",
                 },
               },
               response: {

@@ -29,11 +29,16 @@ public interface IPaymentGatewayProvider
     bool IsIranian { get; }
 
     /// <summary>
-    /// The currency unit this gateway expects amounts in. Iranian gateways historically take Rial
-    /// while shops price in Toman, and getting it wrong charges ten times too much or too little —
-    /// so it is declared per provider rather than assumed.
+    /// The currency unit this gateway expects amounts in. Iranian shops store Rial. A Rial gateway
+    /// receives that number as-is; only an IRT or TOMAN amount is multiplied by ten.
     /// </summary>
     GatewayAmountUnit AmountUnit { get; }
+
+    /// <summary>True when this gateway can send several IBANs on one payment (ZarinPal, Saman, Mellat).</summary>
+    bool SupportsIbanShares { get; }
+
+    /// <summary>True when an SRTM refund always returns the whole original charge.</summary>
+    bool RefundsEntireCharge { get; }
 
     /// <summary>False when the stored settings are missing something the gateway cannot start without.</summary>
     bool IsConfigured(PaymentGatewayContext ctx);
@@ -82,7 +87,7 @@ public interface IOnlinePaymentService
     /// <c>Payment</c> row in <c>Pending</c> so the attempt is recorded even if the payer never returns.
     /// </summary>
     Task<GatewayInitiateResult> StartAsync(int websiteId, int clientId, int orderId, int gatewayId,
-        string returnUrl, CancellationToken ct = default);
+        string returnUrl, GatewayCard? card = null, CancellationToken ct = default);
 
     /// <summary>
     /// Completes a payment from the gateway's callback: verifies server to server, marks the payment

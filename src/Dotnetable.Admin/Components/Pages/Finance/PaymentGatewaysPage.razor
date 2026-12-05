@@ -1,0 +1,141 @@
+@page "/finance/payment-gateways"
+@attribute [Authorize(Policy = RoleKeys.PaymentsVerify)]
+@inject IPaymentGatewayAdminService Gateways
+@inject IWebsiteService WebsiteService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject AuthenticationStateProvider AuthState
+@inject IPageLocalizer L
+
+<DNPageTitle Title=@L["payment_gateways", "Payment gateways"] />
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
+    <MudStack Spacing="0">
+        <MudText Typo="Typo.h5" Class="fw-bold">@L["payment_gateways", "Payment gateways"]</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">
+            @L["payment_gateways.subtitle", "Online banks and installment providers for this website. Checkout only lists an active gateway that has its credentials."]
+        </MudText>
+    </MudStack>
+    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+        @if (_isMaster)
+        {
+            <WebsiteSelector Value="_websiteId" ValueChanged="OnWebsiteChanged" Websites="_websites"
+                             Label="@L["website", "Website"]" Variant="Variant.Outlined"
+                             Dense="true" Style="min-width:200px;" />
+        }
+        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => OpenEditAsync(null))">
+            @L["payment_gateways.add", "Add gateway"]
+        </MudButton>
+    </MudStack>
+</MudStack>
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (_items.Count == 0)
+{
+    <MudPaper Elevation="0" Class="app-card rounded-lg pa-8" Style="text-align:center;">
+        <MudText Color="Color.Secondary">@L["payment_gateways.empty", "No payment gateway for this website yet."]</MudText>
+    </MudPaper>
+}
+else
+{
+    <MudTable Items="_items" Hover="true" Dense="true" Elevation="0" Class="app-card">
+        <HeaderContent>
+            <MudTh>@L["name", "Name"]</MudTh>
+            <MudTh>@L["payment_gateways.provider", "Provider"]</MudTh>
+            <MudTh>@L["payment_gateways.mode", "Mode"]</MudTh>
+            <MudTh>@L["payment_gateways.srtm", "Return to card"]</MudTh>
+            <MudTh>@L["status", "Status"]</MudTh>
+            <MudTh></MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Name">@context.Name</MudTd>
+            <MudTd DataLabel="Provider">@context.ProviderDisplayName</MudTd>
+            <MudTd DataLabel="Mode">@(context.IsSandbox ? L["payment_gateways.test", "Test"] : L["payment_gateways.live", "Live"])</MudTd>
+            <MudTd DataLabel="SRTM">@(context.Srtm ? L["yes", "Yes"] : L["no", "No"])</MudTd>
+            <MudTd DataLabel="Status">
+                @if (!context.IsActive)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Default">@L["inactive", "Inactive"]</MudChip>
+                }
+                else if (!context.IsConfigured)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Warning">@L["payment_gateways.missing", "Missing credentials"]</MudChip>
+                }
+                else
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Success">@L["active", "Active"]</MudChip>
+                }
+            </MudTd>
+            <MudTd>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => OpenEditAsync(context))" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(context))" />
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@code {
+    private bool _isMaster;
+    private int _websiteId;
+    private bool _loading = true;
+    private List<Website> _websites = new();
+    private List<PaymentGatewayAdminRow> _items = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await L.EnsureLoadedAsync();
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        _isMaster = user.HasClaim(AdminClaimTypes.Master, "true");
+        int.TryParse(user.FindFirst(AdminClaimTypes.WebsiteId)?.Value, out _websiteId);
+        if (_isMaster)
+        {
+            _websites = (await WebsiteService.GetAllAsync()).ToList();
+            if (_websiteId == 0 && _websites.Count > 0) _websiteId = _websites[0].WebsiteID;
+        }
+        await LoadAsync();
+    }
+
+    private async Task OnWebsiteChanged(int websiteId)
+    {
+        _websiteId = websiteId;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _items = (await Gateways.GetForWebsiteAsync(_websiteId)).ToList();
+        _loading = false;
+    }
+
+    private async Task OpenEditAsync(PaymentGatewayAdminRow? row)
+    {
+        var parameters = new DialogParameters
+        {
+            [nameof(PaymentGatewayEditDialog.WebsiteID)] = _websiteId,
+            [nameof(PaymentGatewayEditDialog.Existing)] = row,
+        };
+        var dialog = await DialogService.ShowAsync<PaymentGatewayEditDialog>(
+            row is null ? L["payment_gateways.add", "Add gateway"] : L["payment_gateways.edit", "Edit gateway"],
+            parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true });
+        if ((await dialog.Result) is { Canceled: false }) await LoadAsync();
+    }
+
+    private async Task DeleteAsync(PaymentGatewayAdminRow row)
+    {
+        var ok = await DialogService.ShowMessageBoxAsync(
+            L["payment_gateways.delete_q", "Delete this gateway?"],
+            L["payment_gateways.delete_body", "A gateway that already took a payment cannot be deleted. Turn it off instead."],
+            yesText: L["delete", "Delete"], cancelText: L["cancel", "Cancel"]);
+        if (ok != true) return;
+        var (success, error) = await Gateways.DeleteAsync(row.PaymentGatewayID);
+        Snackbar.Add(success ? L["payment_gateways.deleted", "Gateway deleted."] : error ?? L["payment_gateways.save_failed", "Could not save the gateway."],
+            success ? Severity.Success : Severity.Error);
+        if (success) await LoadAsync();
+    }
+}

@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Dotnetable.Application.DTOs;
 using Dotnetable.Application.Interfaces;
+using Dotnetable.Application.Payments;
 
 namespace Dotnetable.Infrastructure.Payments;
 
@@ -15,6 +16,8 @@ public sealed class ZarinpalGatewayProvider : PaymentGatewayProviderBase
     public override string Key => "Zarinpal";
     public override string DisplayName => "ZarinPal";
     public override GatewayAmountUnit AmountUnit => GatewayAmountUnit.Rial;
+    public override bool SupportsIbanShares => true;
+    public override bool RefundsEntireCharge => true;
 
     public override bool IsConfigured(PaymentGatewayContext ctx) => !string.IsNullOrWhiteSpace(MerchantId(ctx));
 
@@ -30,14 +33,20 @@ public sealed class ZarinpalGatewayProvider : PaymentGatewayProviderBase
     protected override async Task<GatewayInitiateResult> InitiateCoreAsync(HttpClient client,
         PaymentGatewayContext ctx, GatewayPaymentRequest request, CancellationToken ct)
     {
-        using var response = await client.PostAsJsonAsync($"{ApiBase(ctx)}/pg/v4/payment/request.json", new
+        var gatewayAmount = ToGatewayAmount(request.Amount, request.CurrencyCode);
+        var body = new Dictionary<string, object?>
         {
-            merchant_id = MerchantId(ctx),
-            amount = ToGatewayAmount(request.Amount),
-            callback_url = request.ReturnUrl,
-            description = request.Description ?? $"Order {request.OrderNumber}",
-            metadata = new { email = request.PayerEmail, mobile = request.PayerMobile, order_id = request.OrderNumber },
-        }, ct);
+            ["merchant_id"] = MerchantId(ctx),
+            ["amount"] = gatewayAmount,
+            ["callback_url"] = request.ReturnUrl,
+            ["description"] = request.Description ?? $"Order {request.OrderNumber}",
+            ["metadata"] = new { email = request.PayerEmail, mobile = request.PayerMobile, order_id = request.OrderNumber },
+        };
+        var wages = Wages(ctx, gatewayAmount);
+        if (wages is string wageError) return GatewayInitiateResult.Fail(wageError);
+        if (wages is not null) body["wages"] = wages;
+
+        using var response = await client.PostAsJsonAsync($"{ApiBase(ctx)}/pg/v4/payment/request.json", body, ct);
 
         var json = await ReadJsonAsync(response, ct);
         var authority = json is JsonElement e ? ReadJsonPath(e, "data.authority") : null;
@@ -56,12 +65,19 @@ public sealed class ZarinpalGatewayProvider : PaymentGatewayProviderBase
         if (!string.Equals(callback.Value("Status", "status"), "OK", StringComparison.OrdinalIgnoreCase))
             return GatewayVerifyResult.Fail("The payment was cancelled at the gateway.");
 
-        var amount = callback.Value("amount");
+        var gatewayAmount = callback.ExpectedAmount is decimal expected
+            ? ToGatewayAmount(expected, callback.CurrencyCode)
+            : 0L;
+        if (gatewayAmount <= 0 && long.TryParse(callback.Value("amount"), out var parsed))
+            gatewayAmount = parsed;
+        if (gatewayAmount <= 0)
+            return GatewayVerifyResult.Fail("ZarinPal verify needs the original amount.");
+
         using var response = await client.PostAsJsonAsync($"{ApiBase(ctx)}/pg/v4/payment/verify.json", new
         {
             merchant_id = MerchantId(ctx),
             authority = callback.Authority,
-            amount = long.TryParse(amount, out var parsed) ? parsed : 0,
+            amount = gatewayAmount,
         }, ct);
 
         var json = await ReadJsonAsync(response, ct);
@@ -84,6 +100,47 @@ public sealed class ZarinpalGatewayProvider : PaymentGatewayProviderBase
         }
 
         return GatewayVerifyResult.Fail($"ZarinPal did not confirm the payment (code {code ?? "?"}).");
+    }
+
+    public override async Task<GatewayRefundResult> RefundAsync(PaymentGatewayContext ctx,
+        GatewayRefundRequest request, CancellationToken ct = default)
+    {
+        if (!ReadSrtm(ctx)) return GatewayRefundResult.NotSupported;
+        if (FullChargeOnly(request) is { } partial) return partial;
+        if (string.IsNullOrWhiteSpace(request.Authority))
+            return GatewayRefundResult.Fail("This payment has no ZarinPal authority to reverse onto the same card.");
+
+        try
+        {
+            using var client = CreateClient();
+            using var response = await client.PostAsJsonAsync($"{ApiBase(ctx)}/pg/v4/payment/reverse.json", new
+            {
+                merchant_id = MerchantId(ctx),
+                authority = request.Authority,
+            }, ct);
+            var json = await ReadJsonAsync(response, ct);
+            var code = json is JsonElement e ? ReadJsonPath(e, "data.code") : null;
+            if (code == "100")
+                return GatewayRefundResult.Ok(request.Authority);
+            return GatewayRefundResult.Fail($"ZarinPal did not reverse the payment (code {code ?? "?"}).");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            return GatewayRefundResult.Fail($"ZarinPal could not reverse the payment: {ex.Message}");
+        }
+    }
+
+    /// <summary>Null when there is nothing to split. A string is an error. Otherwise the wage rows.</summary>
+    private static object? Wages(PaymentGatewayContext ctx, long gatewayAmount)
+    {
+        var split = GatewayMoney.Split(gatewayAmount, ReadShares(ctx));
+        if (split.Count <= 1) return null;
+        var wages = split.Take(split.Count - 1)
+            .Select(s => new { iban = s.Iban, amount = s.Amount, description = "share" })
+            .ToList();
+        return wages.Sum(w => w.amount) >= gatewayAmount
+            ? "ZarinPal keeps the last IBAN as the merchant. That share must be more than zero."
+            : wages;
     }
 }
 
@@ -111,7 +168,7 @@ public sealed class ZibalGatewayProvider : PaymentGatewayProviderBase
         {
             // "zibal" is Zibal's documented sandbox merchant id.
             merchant = ctx.IsSandbox ? "zibal" : Merchant(ctx),
-            amount = ToGatewayAmount(request.Amount),
+            amount = ToGatewayAmount(request.Amount, request.CurrencyCode),
             callbackUrl = request.ReturnUrl,
             description = request.Description ?? $"Order {request.OrderNumber}",
             orderId = request.OrderNumber,
@@ -147,7 +204,7 @@ public sealed class ZibalGatewayProvider : PaymentGatewayProviderBase
         if (result is "100" or "201")
         {
             var amount = decimal.TryParse(ReadJsonPath(element, "amount"), out var raw)
-                ? FromGatewayAmount(raw)
+                ? FromGatewayAmount(raw, callback.CurrencyCode)
                 : (decimal?)null;
 
             return new GatewayVerifyResult(true, ReadJsonPath(element, "refNumber"),
@@ -189,7 +246,7 @@ public sealed class IdPayGatewayProvider : PaymentGatewayProviderBase
         using var message = Build(ctx, "https://api.idpay.ir/v1.1/payment", new
         {
             order_id = request.OrderNumber,
-            amount = ToGatewayAmount(request.Amount),
+            amount = ToGatewayAmount(request.Amount, request.CurrencyCode),
             callback = request.ReturnUrl,
             desc = request.Description ?? $"Order {request.OrderNumber}",
             mail = request.PayerEmail,
@@ -228,7 +285,7 @@ public sealed class IdPayGatewayProvider : PaymentGatewayProviderBase
         if (status is "100" or "101" or "200")
         {
             var amount = decimal.TryParse(ReadJsonPath(element, "amount"), out var raw)
-                ? FromGatewayAmount(raw)
+                ? FromGatewayAmount(raw, callback.CurrencyCode)
                 : (decimal?)null;
 
             return new GatewayVerifyResult(true, ReadJsonPath(element, "track_id"),
@@ -263,7 +320,7 @@ public sealed class NextPayGatewayProvider : PaymentGatewayProviderBase
         {
             api_key = ApiKey(ctx),
             order_id = request.OrderNumber,
-            amount = ToGatewayAmount(request.Amount),
+            amount = ToGatewayAmount(request.Amount, request.CurrencyCode),
             callback_uri = request.ReturnUrl,
             currency = "IRR",
             customer_phone = request.PayerMobile,
@@ -334,7 +391,7 @@ public sealed class PayIrGatewayProvider : PaymentGatewayProviderBase
         using var content = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["api"] = ApiKey(ctx),
-            ["amount"] = ToGatewayAmount(request.Amount).ToString(),
+            ["amount"] = ToGatewayAmount(request.Amount, request.CurrencyCode).ToString(),
             ["redirect"] = request.ReturnUrl,
             ["factorNumber"] = request.OrderNumber,
             ["mobile"] = request.PayerMobile ?? "",
@@ -371,7 +428,7 @@ public sealed class PayIrGatewayProvider : PaymentGatewayProviderBase
         if (ReadJsonPath(element, "status") == "1")
         {
             var amount = decimal.TryParse(ReadJsonPath(element, "amount"), out var raw)
-                ? FromGatewayAmount(raw)
+                ? FromGatewayAmount(raw, callback.CurrencyCode)
                 : (decimal?)null;
 
             return GatewayVerifyResult.Ok(ReadJsonPath(element, "transId"), amount,
@@ -413,7 +470,7 @@ public sealed class PayPingGatewayProvider : PaymentGatewayProviderBase
     {
         using var message = Build(ctx, "https://api.payping.ir/v2/pay", new
         {
-            amount = ToGatewayAmount(request.Amount),
+            amount = ToGatewayAmount(request.Amount, request.CurrencyCode),
             returnUrl = request.ReturnUrl,
             clientRefId = request.OrderNumber,
             payerIdentity = request.PayerMobile ?? request.PayerEmail,
@@ -450,7 +507,7 @@ public sealed class PayPingGatewayProvider : PaymentGatewayProviderBase
 
         var json = await ReadJsonAsync(response, ct);
         var amount = json is JsonElement e && decimal.TryParse(ReadJsonPath(e, "amount"), out var raw)
-            ? FromGatewayAmount(raw)
+            ? FromGatewayAmount(raw, callback.CurrencyCode)
             : (decimal?)null;
 
         return GatewayVerifyResult.Ok(refId, amount,

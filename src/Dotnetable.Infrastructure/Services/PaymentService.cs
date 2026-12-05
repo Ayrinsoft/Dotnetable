@@ -16,11 +16,12 @@ public class PaymentService : IPaymentService
     private readonly IAdminNotificationService _notifications;
     private readonly IFinancialLedgerService _ledger;
     private readonly IStockDocumentService _stockDocs;
+    private readonly IPaymentGatewayProviderRegistry? _gateways;
 
     public PaymentService(
         IDbContextFactory<AppDbContext> contextFactory, IClientWalletService wallet, IOrderService orders,
         IAdminNotificationService notifications, IFinancialLedgerService ledger,
-        IStockDocumentService stockDocs)
+        IStockDocumentService stockDocs, IPaymentGatewayProviderRegistry? gateways = null)
     {
         _contextFactory = contextFactory;
         _wallet = wallet;
@@ -28,6 +29,7 @@ public class PaymentService : IPaymentService
         _notifications = notifications;
         _ledger = ledger;
         _stockDocs = stockDocs;
+        _gateways = gateways;
     }
 
     public async Task<(bool Success, string? Error, Payment? Payment)> PayWithWalletAsync(int websiteId, int clientId, int orderId, CancellationToken ct = default)
@@ -466,7 +468,8 @@ public class PaymentService : IPaymentService
     {
         await using var _context = await _contextFactory.CreateDbContextAsync(ct);
 
-        var payment = await _context.Payments.FirstOrDefaultAsync(p => p.PaymentID == paymentId, ct);
+        var payment = await _context.Payments.Include(p => p.PaymentGateway)
+            .FirstOrDefaultAsync(p => p.PaymentID == paymentId, ct);
         if (payment is null) return (false, "Payment is not eligible for refund.", null);
         if (payment.Status is not ((byte)PaymentStatus.Paid or (byte)PaymentStatus.Refunded))
             return (false, "Payment is not eligible for refund.", null);
@@ -483,6 +486,9 @@ public class PaymentService : IPaymentService
 
         if (toWallet && bankAccountId is not null)
             return (false, "Choose wallet, bank account, or cash/manual — not wallet and bank together.", null);
+
+        var backToCard = await RefundToSameCardAsync(payment, amount, reason, toWallet, ct);
+        if (backToCard is not null) return (false, backToCard, null);
 
         if (bankAccountId is int baId)
         {
@@ -608,6 +614,40 @@ public class PaymentService : IPaymentService
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// When the gateway is marked SRTM, the refund goes back to the card that paid. Null means
+    /// continue with the wallet or bank path. A string is the gateway's refusal.
+    /// </summary>
+    private async Task<string?> RefundToSameCardAsync(Payment payment, decimal amount, string? reason,
+        bool toWallet, CancellationToken ct)
+    {
+        if (toWallet || payment.PaymentGateway is null || _gateways is null) return null;
+        var provider = _gateways.Find(payment.PaymentGateway.Provider);
+        if (provider is null) return null;
+
+        var ctx = new PaymentGatewayContext
+        {
+            PaymentGatewayID = payment.PaymentGateway.PaymentGatewayID,
+            WebsiteID = payment.WebsiteID,
+            Provider = payment.PaymentGateway.Provider,
+            SettingsJson = string.IsNullOrWhiteSpace(payment.PaymentGateway.SettingsJSON) ? "{}" : payment.PaymentGateway.SettingsJSON,
+            MerchantId = payment.PaymentGateway.MerchantID,
+            ApiKey = payment.PaymentGateway.ApiKey,
+            ApiSecret = payment.PaymentGateway.ApiSecret,
+            IsSandbox = payment.PaymentGateway.IsSandbox,
+            CallbackUrl = payment.PaymentGateway.CallbackUrl,
+        };
+        if (!provider.IsConfigured(ctx)) return null;
+
+        // Probe with a zero-looking call only when the switch is on. Providers return NotSupported
+        // when SRTM is off, and that must not block a manual refund.
+        var result = await provider.RefundAsync(ctx, new GatewayRefundRequest(
+            payment.GatewayAuthority, payment.GatewayRefNumber, amount, payment.CurrencyCode, reason,
+            payment.PaymentID, payment.Amount), ct);
+        if (!result.Supported) return null;
+        return result.Success ? null : result.Error ?? "The gateway did not return the payment to the card.";
     }
 
     public Task<PagedResult<PaymentRefund>> GetPendingRefundsAsync(int? websiteId, GridQuery query, CancellationToken ct = default) =>

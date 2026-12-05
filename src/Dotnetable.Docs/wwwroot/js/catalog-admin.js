@@ -2588,7 +2588,67 @@ window.DOCS_ADMIN = {
               fa: "برای وصول COD/نقد/کارتخوان، سفارش را باز کنید و **ثبت دریافت وجه** (payments.verify) را بزنید — نه این صف.",
             },
           ],
-          related: ["orders", "payments-refunds", "bank-accounts", "wallets", "withdrawals"],
+          related: ["payment-gateways", "orders", "payments-refunds", "bank-accounts", "wallets", "withdrawals"],
+        },
+        {
+          id: "payment-gateways",
+          title: { en: "Payment gateways", fa: "درگاه‌های پرداخت" },
+          adminPath: "/finance/payment-gateways",
+          access: { en: "payments.verify", fa: "payments.verify" },
+          summary: {
+            en: "Per-website online gateways. Credentials are stored as JSON, the same way storage backends are. Checkout only lists an active gateway that has its credentials.",
+            fa: "درگاه آنلاین هر سایت. اعتبارنامه مثل استوریج به صورت JSON ذخیره می‌شود. تسویه فقط درگاه فعال و کامل را نشان می‌دهد.",
+          },
+          purpose: {
+            en: "Connect each website to its own bank, aggregator, or Iranian installment provider without a code change. The same provider class starts the payment, verifies it server to server, and — when return-to-card is on — sends a refund back to the card.",
+            fa: "هر سایت را بدون تغییر کد به بانک، واسط یا خرید اقساطی ایرانی خودش وصل کنید. همان کلاس درگاه پرداخت را شروع می‌کند، سرور به سرور تأیید می‌کند، و اگر برگشت به کارت روشن باشد استرداد را به همان کارت برمی‌گرداند.",
+          },
+          howTo: [
+            {
+              en: "Open **Payment gateways**, pick the website if you are on website 1, and add a row. Choose the provider, give it a name, and fill the typed credential fields. They are saved into `SettingsJSON`.",
+              fa: "**درگاه‌های پرداخت** را باز کنید، اگر روی سایت ۱ هستید سایت را انتخاب کنید و یک ردیف اضافه کنید. تأمین‌کننده و نام را بگذارید و فیلدهای اعتبارنامه را پر کنید. در `SettingsJSON` ذخیره می‌شوند.",
+            },
+            {
+              en: "Turn **Test** on for a sandbox terminal. Test mode refuses a high amount before the bank is called: under 50,000 Rial, under 5,000 Toman, under 10 TRY, and under 1 for USD, EUR, GBP and the other majors. Live mode accepts any amount. Iranian bank test mode uses the official host plus a test terminal.",
+              fa: "برای ترمینال آزمایشی **Test** را روشن کنید. حالت تست قبل از بانک مبلغ بالا را رد می‌کند: زیر ۵۰هزار ریال، زیر ۵هزار تومان، زیر ۱۰ لیر، و زیر ۱ برای دلار و یورو و پوند و بقیه ارزهای اصلی. حالت واقعی هر مبلغی را می‌پذیرد. تست بانک ایرانی همان آدرس رسمی به‌اضافه ترمینال آزمایشی است.",
+            },
+            {
+              en: "IBAN shares are optional and must add up to 100 percent. ZarinPal keeps the last IBAN with the merchant and sends the earlier ones as wages. Saman and Mellat send every share. Other providers refuse to start a payment when shares are saved. Which share is principal and which is profit is decided later.",
+              fa: "سهم شبا اختیاری است و باید جمعش ۱۰۰ درصد شود. زرین‌پال آخرین شبا را برای پذیرنده نگه می‌دارد و قبلی‌ها را به عنوان کارمزد می‌فرستد. سامان و ملت همه سهم‌ها را می‌فرستند. بقیه درگاه‌ها اگر سهم ذخیره شده باشد پرداخت را شروع نمی‌کنند. اینکه کدام سهم اصل است و کدام سود، بعداً تعیین می‌شود.",
+            },
+            {
+              en: "Turn **Return to card** on when a refund must go back to the same card. The gateway is called before the local refund is saved. A refusal does not complete the refund. Wallet refunds stay on the wallet. ZarinPal, Saman and Mellat return the whole charge, so a partial amount is refused while this switch is on.",
+              fa: "**برگشت به کارت** را وقتی روشن کنید که استرداد باید به همان کارت برگردد. درگاه قبل از ثبت استرداد محلی صدا زده می‌شود. رد شدن، استرداد را کامل نمی‌کند. استرداد کیف پول محلی می‌ماند. زرین‌پال، سامان و ملت کل مبلغ را برمی‌گردانند، پس با روشن بودن این کلید مبلغ جزئی رد می‌شود.",
+            },
+            {
+              en: "Mellat and Yapi Kredi answer the start call with `method: POST` and form fields. The storefront must submit that form; opening `redirectUrl` alone is not enough. Yapi Kredi also needs the card on the start call (it is not stored) and the shop server's IP whitelisted at the bank.",
+              fa: "ملت و یاپیکردی شروع پرداخت را با `method: POST` و فیلدهای فرم جواب می‌دهند. استورفرانت باید آن فرم را ارسال کند؛ باز کردن تنها `redirectUrl` کافی نیست. یاپیکردی کارت را هم روی شروع می‌خواهد (ذخیره نمی‌شود) و IP سرور فروشگاه باید در بانک مجاز باشد.",
+            },
+          ],
+          sections: [
+            {
+              title: { en: "Providers", fa: "تأمین‌کننده‌ها" },
+              items: [
+                { en: "**Aggregators:** ZarinPal, Zibal, IDPay, NextPay, Pay.ir, PayPing, plus a generic HTTP gateway.", fa: "**واسط‌ها:** زرین‌پال، زیبال، آیدی‌پی، نکست‌پی، pay.ir، پی‌پینگ، به‌علاوه درگاه HTTP عمومی." },
+                { en: "**Banks:** Saman (SEP REST), Bank Mellat (SOAP on bpm.shaparak.ir), Yapi Kredi (Posnet, TRY / USD / EUR / GBP).", fa: "**بانک‌ها:** سامان (REST سپ)، بانک ملت (SOAP روی bpm.shaparak.ir)، یاپیکردی (Posnet، لیر / دلار / یورو / پوند)." },
+                { en: "**Installments (Iran):** DigiPay (credit type 11), Snapp Pay, Torob Pay. DigiPay sandbox uses the UAT host. Snapp Pay sandbox uses its public staging host. Torob Pay uses cpg.torobpay.com for both.", fa: "**اقساط ایران:** دیجی‌پی (اعتبار نوع ۱۱)، اسنپ‌پی، ترب‌پی. سندباکس دیجی‌پی هاست UAT است. سندباکس اسنپ‌پی هاست عمومی staging است. ترب‌پی برای هر دو cpg.torobpay.com است." },
+                { en: "PayPing expects the major unit. An Iranian shop stores Rial, so PayPing is not multiplied by ten the way a Rial gateway is.", fa: "پی‌پینگ واحد اصلی را می‌خواهد. فروشگاه ایرانی ریال ذخیره می‌کند، پس پی‌پینگ مثل درگاه ریالی در ده ضرب نمی‌شود." },
+              ],
+              callout: {
+                tone: "warn",
+                text: {
+                  en: "An order is marked paid only after the server-to-server verify. The callback query string alone is not enough.",
+                  fa: "سفارش فقط بعد از تأیید سرور-به-سرور پرداخت‌شده می‌شود. query string بازگشت به‌تنهایی کافی نیست.",
+                },
+              },
+            },
+          ],
+          tips: [
+            { en: "Leave the callback URL blank to use the shop's own return URL. When you set one, that address is what the bank is given.", fa: "آدرس بازگشت را خالی بگذارید تا آدرس خود فروشگاه استفاده شود. اگر ست کنید، همان به بانک داده می‌شود." },
+            { en: "A gateway that already has payments cannot be deleted. Turn it off.", fa: "درگاهی که پرداخت دارد حذف نمی‌شود. آن را خاموش کنید." },
+          ],
+          related: ["payments", "payments-refunds", "bank-accounts"],
+          relatedApi: ["payments"],
         },
         {
           id: "payments-refunds",

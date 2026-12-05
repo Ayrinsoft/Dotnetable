@@ -119,6 +119,7 @@ public static class AdminSearchCatalog
         new AdminSearchPage("tax.periods", "Tax periods", "/sales/tax/periods", Icons.Material.Filled.DateRange, "nav.promotions", "Tax", RoleKeys.TaxView, NavArea: AdminNavArea.Promotions, VendorMemberAllowed: false),
 
         new AdminSearchPage("payments", "Payments", "/payments", Icons.Material.Filled.CreditCard, "nav.finance", "Finance", RoleKeys.PaymentsView, NavArea: AdminNavArea.Finance, VendorMemberAllowed: false),
+        new AdminSearchPage("payment_gateways", "Payment gateways", "/finance/payment-gateways", Icons.Material.Filled.AccountBalance, "nav.finance", "Finance", RoleKeys.PaymentsVerify, NavArea: AdminNavArea.Finance, VendorMemberAllowed: false),
         new AdminSearchPage("payments.refunds", "Bank Refunds", "/payments/refunds", Icons.Material.Filled.AssignmentReturn, "nav.finance", "Finance", RoleKeys.PaymentsRefund, NavArea: AdminNavArea.Finance, VendorMemberAllowed: false),
         new AdminSearchPage("wallets", "Customer wallets", "/wallets", Icons.Material.Filled.AccountBalanceWallet, "nav.finance", "Finance", RoleKeys.WalletsView, NavArea: AdminNavArea.Finance, VendorMemberAllowed: false),
         new AdminSearchPage("wallets.withdrawals", "Withdrawals", "/wallets/withdrawals", Icons.Material.Filled.Outbound, "nav.finance", "Finance", RoleKeys.WalletsView, NavArea: AdminNavArea.Finance, VendorMemberAllowed: false),

@@ -117,7 +117,10 @@ public class PaymentsController : BaseController
         }));
     }
 
-    public sealed record StartOnlinePaymentRequest(int OrderId, int GatewayId, string ReturnUrl);
+    public sealed record StartOnlinePaymentRequest(
+        int OrderId, int GatewayId, string ReturnUrl,
+        string? CardNumber = null, string? ExpireMonth = null, string? ExpireYear = null,
+        string? Cvv = null, string? CardHolder = null);
 
     /// <summary>
     /// Starts an online payment and returns the gateway URL to send the payer to. The order is not
@@ -134,11 +137,14 @@ public class PaymentsController : BaseController
         if (!IsOwnSiteUrl(website, request.ReturnUrl))
             return BadRequest(new { message = "The return URL must belong to this website." });
 
+        GatewayCard? card = string.IsNullOrWhiteSpace(request.CardNumber) ? null
+            : new GatewayCard(request.CardNumber, request.ExpireMonth ?? "", request.ExpireYear ?? "",
+                request.Cvv ?? "", request.CardHolder);
         var result = await _online.StartAsync(
-            website.WebsiteID, CurrentClientId, request.OrderId, request.GatewayId, request.ReturnUrl, ct);
+            website.WebsiteID, CurrentClientId, request.OrderId, request.GatewayId, request.ReturnUrl, card, ct);
 
         return result.Success
-            ? Ok(new { redirectUrl = result.RedirectUrl })
+            ? Ok(new { redirectUrl = result.RedirectUrl, method = result.Method, fields = result.Fields })
             : BadRequest(new { message = result.Error });
     }
 
@@ -167,7 +173,7 @@ public class PaymentsController : BaseController
         }
 
         var callback = new GatewayCallback(
-            Authority: Find(values, "Authority", "authority", "trackId", "token", "trans_id", "id", "session_id", "refId", "refid"),
+            Authority: Find(values, "Authority", "authority", "trackId", "token", "trans_id", "id", "session_id", "refId", "refid", "providerId", "ResNum", "Xid", "paymentToken", "trackingCode"),
             Status: Find(values, "Status", "status", "result"),
             Values: values);
 

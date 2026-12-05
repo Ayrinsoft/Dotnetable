@@ -1,18 +1,17 @@
+using Dotnetable.Application.Payments;
+
 namespace Dotnetable.Application.DTOs;
 
 /// <summary>
-/// The unit a gateway expects an amount in.
-///
-/// <para>This exists because Iranian gateways are split: the shop prices in Toman, most aggregators
-/// bill in Rial (×10), and a few take Toman directly. Encoding it per provider is what keeps a
-/// customer from being charged ten times the order total.</para>
+/// The unit a gateway expects an amount in. Iranian shops store Rial (<c>IRR</c>). A Rial gateway
+/// is sent that number as-is. Only an <c>IRT</c> or <c>TOMAN</c> amount is multiplied by ten.
 /// </summary>
 public enum GatewayAmountUnit
 {
-    /// <summary>The site currency's ordinary major unit (Toman, Euro, ...).</summary>
+    /// <summary>The site currency as stored. Iranian shops store Rial, so this is already Rial.</summary>
     Major = 0,
 
-    /// <summary>Rial — ten times the Toman amount.</summary>
+    /// <summary>Rial. An <c>IRT</c> (Toman) amount is multiplied by ten. <c>IRR</c> is sent as-is.</summary>
     Rial = 1,
 
     /// <summary>Hundredths of the major unit (Stripe cents, PayPal has its own two-decimal string).</summary>
@@ -54,7 +53,14 @@ public sealed record GatewayPaymentRequest(
     string ReturnUrl,
     string? Description = null,
     string? PayerEmail = null,
-    string? PayerMobile = null);
+    string? PayerMobile = null,
+    GatewayCard? Card = null);
+
+/// <summary>
+/// Card data for a gateway whose hosted page still requires the PAN on the server call (Yapi Kredi).
+/// It is sent once and never stored on the payment row.
+/// </summary>
+public sealed record GatewayCard(string Number, string ExpireMonth, string ExpireYear, string Cvv, string? Holder);
 
 /// <summary>Where to send the payer, or why the payment could not be started.</summary>
 /// <param name="RedirectUrl">The gateway page to send the payer to.</param>
@@ -63,10 +69,13 @@ public sealed record GatewayInitiateResult(
     bool Success,
     string? RedirectUrl = null,
     string? Authority = null,
-    string? Error = null)
+    string? Error = null,
+    string Method = "GET",
+    IReadOnlyDictionary<string, string>? Fields = null)
 {
-    public static GatewayInitiateResult Ok(string redirectUrl, string authority) =>
-        new(true, redirectUrl, authority);
+    public static GatewayInitiateResult Ok(string redirectUrl, string authority,
+        string method = "GET", IReadOnlyDictionary<string, string>? fields = null) =>
+        new(true, redirectUrl, authority, null, method, fields);
 
     public static GatewayInitiateResult Fail(string error) => new(false, Error: error);
 }
@@ -78,6 +87,12 @@ public sealed record GatewayCallback(
     string? Status,
     IReadOnlyDictionary<string, string> Values)
 {
+    /// <summary>Shop currency, set by the payment service before verify. Not sent by the gateway.</summary>
+    public string? CurrencyCode { get; init; }
+
+    /// <summary>Amount this shop asked to charge, in the shop currency. Used when verify must resend it.</summary>
+    public decimal? ExpectedAmount { get; init; }
+
     /// <summary>Case-insensitive lookup for the field names each PSP happens to use.</summary>
     public string? Value(params string[] names)
     {
@@ -114,7 +129,9 @@ public sealed record GatewayRefundRequest(
     string? ReferenceNumber,
     decimal Amount,
     string CurrencyCode,
-    string? Reason = null);
+    string? Reason = null,
+    int? PaymentId = null,
+    decimal? OriginalAmount = null);
 
 /// <summary>Outcome of a refund attempt.</summary>
 public sealed record GatewayRefundResult(bool Success, string? ReferenceNumber = null, string? Error = null,
@@ -149,6 +166,12 @@ public sealed class PaymentGatewayInfo
 public sealed class ZarinpalGatewaySettings
 {
     public string MerchantId { get; set; } = "";
+
+    /// <summary>When true, a refund asks ZarinPal to return the charge to the same card.</summary>
+    public bool Srtm { get; set; }
+
+    /// <summary>Extra IBANs. The last share stays with the merchant; the earlier shares are ZarinPal wages.</summary>
+    public List<GatewayIbanShare> Ibans { get; set; } = [];
 }
 
 /// <summary>Zibal — Iranian aggregator.</summary>
@@ -237,4 +260,98 @@ public sealed class GenericRedirectGatewaySettings
     public GatewayAmountUnit AmountUnit { get; set; } = GatewayAmountUnit.Rial;
 
     public Dictionary<string, string> Headers { get; set; } = new();
+}
+
+/// <summary>Saman Kish (SEP). Terminal id from the SEP panel. Amounts are Rial.</summary>
+public sealed class SamanGatewaySettings
+{
+    public string TerminalId { get; set; } = "";
+    public bool Srtm { get; set; }
+    public List<GatewayIbanShare> Ibans { get; set; } = [];
+}
+
+/// <summary>Bank Mellat (Behpardakht). Username and password are the terminal's SOAP credentials.</summary>
+public sealed class MellatGatewaySettings
+{
+    public string TerminalId { get; set; } = "";
+    public string UserName { get; set; } = "";
+    public string Password { get; set; } = "";
+    public bool Srtm { get; set; }
+    public List<GatewayIbanShare> Ibans { get; set; } = [];
+}
+
+/// <summary>Yapi Kredi Posnet. Test and production use different hosts; sandbox selects the test host.</summary>
+public sealed class YapiKrediGatewaySettings
+{
+    public string MerchantId { get; set; } = "";
+    public string TerminalId { get; set; } = "";
+    public string PosnetId { get; set; } = "";
+    public string EncKey { get; set; } = "";
+    public bool Srtm { get; set; }
+}
+
+/// <summary>DigiPay UPG, credit purchase (type 11). Credentials come from the DigiPay merchant panel.</summary>
+public sealed class DigiPayGatewaySettings
+{
+    public string ClientId { get; set; } = "";
+    public string ClientSecret { get; set; } = "";
+    public string UserName { get; set; } = "";
+    public string Password { get; set; } = "";
+    public bool Srtm { get; set; }
+}
+
+/// <summary>Snapp Pay installment. OAuth password grant, then a payment token.</summary>
+public sealed class SnappPayGatewaySettings
+{
+    public string ClientId { get; set; } = "";
+    public string ClientSecret { get; set; } = "";
+    public string UserName { get; set; } = "";
+    public string Password { get; set; } = "";
+    public bool Srtm { get; set; }
+}
+
+/// <summary>Torob Pay CPG. Same token, verify and settle shape as Snapp Pay, on cpg.torobpay.com.</summary>
+public sealed class TorobPayGatewaySettings
+{
+    public string ClientId { get; set; } = "";
+    public string ClientSecret { get; set; } = "";
+    public string UserName { get; set; } = "";
+    public string Password { get; set; } = "";
+    public bool Srtm { get; set; }
+}
+
+/// <summary>One payment gateway as edited in the admin. Typed fields are stored in SettingsJSON.</summary>
+public sealed class PaymentGatewayAdminRow
+{
+    public int PaymentGatewayID { get; set; }
+    public int WebsiteID { get; set; }
+    public string Name { get; set; } = "";
+    public string Provider { get; set; } = "";
+    public string ProviderDisplayName { get; set; } = "";
+    public bool IsSandbox { get; set; }
+    public bool IsActive { get; set; } = true;
+    public int SortOrder { get; set; }
+    public string? CallbackUrl { get; set; }
+    public bool Srtm { get; set; }
+    public bool IsConfigured { get; set; }
+    public bool SupportsIbanShares { get; set; }
+    public List<GatewayIbanShare> Ibans { get; set; } = [];
+
+    public string MerchantId { get; set; } = "";
+    public string ApiKey { get; set; } = "";
+    public string TerminalId { get; set; } = "";
+    public string UserName { get; set; } = "";
+    public string Password { get; set; } = "";
+    public string PosnetId { get; set; } = "";
+    public string EncKey { get; set; } = "";
+    public string ClientId { get; set; } = "";
+    public string ClientSecret { get; set; } = "";
+    public string Token { get; set; } = "";
+    public string SecretKey { get; set; } = "";
+    public string WebhookSecret { get; set; } = "";
+    public string InitiateUrl { get; set; } = "";
+    public string VerifyUrl { get; set; } = "";
+    public string RedirectUrlTemplate { get; set; } = "";
+    public string AuthorityJsonPath { get; set; } = "";
+    public string VerifySuccessContains { get; set; } = "";
 }

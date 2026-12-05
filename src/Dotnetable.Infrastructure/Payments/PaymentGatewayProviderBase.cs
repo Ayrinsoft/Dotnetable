@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Dotnetable.Application.DTOs;
 using Dotnetable.Application.Interfaces;
+using Dotnetable.Application.Payments;
 
 namespace Dotnetable.Infrastructure.Payments;
 
@@ -24,6 +25,8 @@ public abstract class PaymentGatewayProviderBase : IPaymentGatewayProvider
     public abstract string DisplayName { get; }
     public virtual bool IsIranian => true;
     public virtual GatewayAmountUnit AmountUnit => GatewayAmountUnit.Rial;
+    public virtual bool SupportsIbanShares => false;
+    public virtual bool RefundsEntireCharge => false;
 
     public abstract bool IsConfigured(PaymentGatewayContext ctx);
 
@@ -35,6 +38,19 @@ public abstract class PaymentGatewayProviderBase : IPaymentGatewayProvider
 
         if (request.Amount <= 0)
             return GatewayInitiateResult.Fail("The amount must be greater than zero.");
+
+        if (ctx.IsSandbox)
+        {
+            var sandbox = GatewayMoney.SandboxRejection(request.Amount, request.CurrencyCode);
+            if (sandbox is not null) return GatewayInitiateResult.Fail(sandbox);
+        }
+
+        var shares = ReadShares(ctx);
+        var shareError = GatewayMoney.SharesError(shares);
+        if (shareError is not null) return GatewayInitiateResult.Fail(shareError);
+        if (shares.Any(s => !string.IsNullOrWhiteSpace(s.Iban) && s.Percent > 0) && !SupportsIbanShares)
+            return GatewayInitiateResult.Fail(
+                $"{DisplayName} cannot send several IBANs on one payment. Remove the IBAN shares, or use ZarinPal, Saman, or Bank Mellat.");
 
         try
         {
@@ -101,20 +117,56 @@ public abstract class PaymentGatewayProviderBase : IPaymentGatewayProvider
     /// Converts a site-currency amount into the integer unit this gateway bills in. Rounds rather
     /// than truncates so a 1,999.5 total is not silently charged as 1,999.
     /// </summary>
-    protected long ToGatewayAmount(decimal amount) => AmountUnit switch
-    {
-        GatewayAmountUnit.Rial => (long)Math.Round(amount * 10m, MidpointRounding.AwayFromZero),
-        GatewayAmountUnit.Minor => (long)Math.Round(amount * 100m, MidpointRounding.AwayFromZero),
-        _ => (long)Math.Round(amount, MidpointRounding.AwayFromZero),
-    };
+    protected long ToGatewayAmount(decimal amount, string? currencyCode) =>
+        GatewayMoney.ToGatewayAmount(AmountUnit, amount, currencyCode);
 
     /// <summary>Converts a gateway-reported amount back to the site's major unit, for the mismatch check.</summary>
-    protected decimal FromGatewayAmount(decimal amount) => AmountUnit switch
+    protected decimal FromGatewayAmount(decimal amount, string? currencyCode) =>
+        GatewayMoney.FromGatewayAmount(AmountUnit, amount, currencyCode);
+
+    protected static List<GatewayIbanShare> ReadShares(PaymentGatewayContext ctx)
     {
-        GatewayAmountUnit.Rial => amount / 10m,
-        GatewayAmountUnit.Minor => amount / 100m,
-        _ => amount,
-    };
+        try
+        {
+            using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(ctx.SettingsJson) ? "{}" : ctx.SettingsJson);
+            if (!doc.RootElement.TryGetProperty("ibans", out var ibans) &&
+                !doc.RootElement.TryGetProperty("Ibans", out ibans))
+                return [];
+            return JsonSerializer.Deserialize<List<GatewayIbanShare>>(ibans.GetRawText(),
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// A full-reverse gateway must not be asked for part of the charge: the bank would return all of it
+    /// while the shop recorded only the part.
+    /// </summary>
+    protected static GatewayRefundResult? FullChargeOnly(GatewayRefundRequest request)
+    {
+        if (request.OriginalAmount is decimal original && request.Amount != original)
+            return GatewayRefundResult.Fail(
+                "This gateway returns the whole charge to the same card. Refund the full payment amount, or turn SRTM off and refund the difference by bank or wallet.");
+        return null;
+    }
+
+    protected static bool ReadSrtm(PaymentGatewayContext ctx)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(ctx.SettingsJson) ? "{}" : ctx.SettingsJson);
+            if (doc.RootElement.TryGetProperty("srtm", out var flag) || doc.RootElement.TryGetProperty("Srtm", out flag))
+                return flag.ValueKind == JsonValueKind.True || (flag.ValueKind == JsonValueKind.String && flag.GetString() == "true");
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+        return false;
+    }
 
     /// <summary>Reads a dotted path such as <c>data.authority</c> out of a JSON document.</summary>
     protected static string? ReadJsonPath(JsonElement root, string? path)

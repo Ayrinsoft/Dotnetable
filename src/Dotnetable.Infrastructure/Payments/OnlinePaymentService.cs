@@ -63,7 +63,7 @@ public sealed class OnlinePaymentService : IOnlinePaymentService
     }
 
     public async Task<GatewayInitiateResult> StartAsync(int websiteId, int clientId, int orderId, int gatewayId,
-        string returnUrl, CancellationToken ct = default)
+        string returnUrl, GatewayCard? card = null, CancellationToken ct = default)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ct);
 
@@ -122,7 +122,8 @@ public sealed class OnlinePaymentService : IOnlinePaymentService
             ReturnUrl: effectiveReturnUrl,
             Description: $"Order {order.OrderNumber}",
             PayerEmail: order.WebsiteClient?.Email,
-            PayerMobile: order.WebsiteClient?.Cellphone), ct);
+            PayerMobile: order.WebsiteClient?.Cellphone,
+            Card: card), ct);
 
         if (!result.Success || string.IsNullOrWhiteSpace(result.Authority))
         {
@@ -168,7 +169,8 @@ public sealed class OnlinePaymentService : IOnlinePaymentService
         if (provider is null)
             return GatewayVerifyResult.Fail($"Unknown payment gateway '{payment.PaymentGateway.Provider}'.");
 
-        var result = await provider.VerifyAsync(ToContext(payment.PaymentGateway), callback, ct);
+        var result = await provider.VerifyAsync(ToContext(payment.PaymentGateway),
+            callback with { CurrencyCode = payment.CurrencyCode, ExpectedAmount = payment.Amount }, ct);
 
         if (!result.Paid)
         {
@@ -244,7 +246,8 @@ public sealed class OnlinePaymentService : IOnlinePaymentService
         if (provider is null)
             return GatewayVerifyResult.Fail($"Unknown payment gateway '{attempt.PaymentGateway.Provider}'.");
 
-        var result = await provider.VerifyAsync(ToContext(attempt.PaymentGateway), callback, ct);
+        var result = await provider.VerifyAsync(ToContext(attempt.PaymentGateway),
+            callback with { CurrencyCode = attempt.Payment?.CurrencyCode, ExpectedAmount = attempt.Payment?.Amount ?? attempt.PrivateReviewFee }, ct);
         if (!result.Paid)
             return result;
 

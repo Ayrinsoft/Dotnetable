@@ -446,6 +446,9 @@
                 <AuthorizeView Policy="@RoleKeys.PaymentsView" Context="pay">
                     <MudNavLink Href="/payments" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.CreditCard">@L["payments", "Payments"]</MudNavLink>
                 </AuthorizeView>
+                <AuthorizeView Policy="@RoleKeys.PaymentsVerify" Context="pgw">
+                    <MudNavLink Href="/finance/payment-gateways" Icon="@Icons.Material.Filled.AccountBalance">@L["payment_gateways", "Payment gateways"]</MudNavLink>
+                </AuthorizeView>
                 <AuthorizeView Policy="@RoleKeys.PaymentsRefund" Context="rfnd">
                     <MudNavLink Href="/payments/refunds" Icon="@Icons.Material.Filled.AssignmentReturn">@L["payments.refunds", "Bank Refunds"]</MudNavLink>
                 </AuthorizeView>

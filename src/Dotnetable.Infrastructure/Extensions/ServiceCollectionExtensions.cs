@@ -363,9 +363,16 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPaymentGatewayProvider, Payments.PayPingGatewayProvider>();
         services.AddScoped<IPaymentGatewayProvider, Payments.StripeGatewayProvider>();
         services.AddScoped<IPaymentGatewayProvider, Payments.PayPalGatewayProvider>();
+        services.AddScoped<IPaymentGatewayProvider, Payments.SamanGatewayProvider>();
+        services.AddScoped<IPaymentGatewayProvider, Payments.MellatGatewayProvider>();
+        services.AddScoped<IPaymentGatewayProvider, Payments.YapiKrediGatewayProvider>();
+        services.AddScoped<IPaymentGatewayProvider, Payments.DigiPayGatewayProvider>();
+        services.AddScoped<IPaymentGatewayProvider, Payments.SnappPayGatewayProvider>();
+        services.AddScoped<IPaymentGatewayProvider, Payments.TorobPayGatewayProvider>();
         services.AddScoped<IPaymentGatewayProvider, Payments.GenericRedirectGatewayProvider>();
         services.AddScoped<IPaymentGatewayProviderRegistry, Payments.PaymentGatewayProviderRegistry>();
         services.AddScoped<IOnlinePaymentService, Payments.OnlinePaymentService>();
+        services.AddScoped<IPaymentGatewayAdminService, Payments.PaymentGatewayAdminService>();
         // WhatsApp gateways, same shape as SMS (WebsiteWhatsAppSettings), but a site without its own
         // gateway sends through the master website's — see IWhatsAppSender.
         services.AddScoped<IWhatsAppProvider, WhatsApp.MetaCloudWhatsAppProvider>();

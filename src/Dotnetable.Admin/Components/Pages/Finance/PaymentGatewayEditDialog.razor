@@ -1,0 +1,275 @@
+@using Dotnetable.Application.Payments
+@inject IPaymentGatewayAdminService Gateways
+@inject IPaymentGatewayProviderRegistry Registry
+@inject ISnackbar Snackbar
+@inject IPageLocalizer L
+
+<MudDialog>
+    <DialogContent>
+        <MudGrid Spacing="2">
+            <MudItem xs="12" sm="6">
+                <MudTextField @bind-Value="_row.Name" Label="@L["name", "Name"]" Variant="Variant.Outlined" Required="true" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudSelect T="string" Value="_row.Provider" ValueChanged="OnProvider" Label="@L["payment_gateways.provider", "Provider"]"
+                           Variant="Variant.Outlined" Disabled="@(_row.PaymentGatewayID != 0)">
+                    @foreach (var provider in _providers)
+                    {
+                        <MudSelectItem T="string" Value="@provider.Key">@provider.DisplayName</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudNumericField T="int" @bind-Value="_row.SortOrder" Label="@L["sort", "Sort"]" Variant="Variant.Outlined" />
+            </MudItem>
+            <MudItem xs="12" sm="4" Class="d-flex align-center">
+                <MudSwitch T="bool" @bind-Value="_row.IsActive" Color="Color.Success" Label="@L["active", "Active"]" />
+            </MudItem>
+            <MudItem xs="12" sm="4" Class="d-flex align-center">
+                <MudSwitch T="bool" @bind-Value="_row.IsSandbox" Color="Color.Warning" Label="@L["payment_gateways.test", "Test"]" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                    @L["payment_gateways.test_hint", "Test mode refuses a high amount before the bank is called. Iran: under 50,000 Rial (under 5,000 Toman). Turkey: under 10 TRY. USD, EUR, GBP and other majors: under 1. Live mode accepts any amount. Use the provider's own test terminal; the host stays the official one."]
+                </MudText>
+            </MudItem>
+
+            @if (Kind is "merchant")
+            {
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_row.MerchantId" Label="@L["payment_gateways.merchant", "Merchant id"]" Variant="Variant.Outlined" />
+                </MudItem>
+            }
+            else if (Kind is "apikey")
+            {
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_row.ApiKey" Label="@L["payment_gateways.api_key", "API key"]" Variant="Variant.Outlined" InputType="InputType.Password" />
+                </MudItem>
+            }
+            else if (Kind is "token")
+            {
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_row.Token" Label="@L["payment_gateways.token", "Token"]" Variant="Variant.Outlined" InputType="InputType.Password" />
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">@L["payment_gateways.payping_hint", "PayPing bills in the major unit. On an Iranian shop that stores Rial, put the amount the panel expects in mind: this gateway is not multiplied by ten."]</MudText>
+                </MudItem>
+            }
+            else if (Kind is "stripe")
+            {
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_row.SecretKey" Label="@L["payment_gateways.secret", "Secret key"]" Variant="Variant.Outlined" InputType="InputType.Password" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_row.WebhookSecret" Label="@L["payment_gateways.webhook", "Webhook secret"]" Variant="Variant.Outlined" InputType="InputType.Password" />
+                </MudItem>
+            }
+            else if (Kind is "paypal" or "bnpl")
+            {
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_row.ClientId" Label="@L["payment_gateways.client_id", "Client id"]" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_row.ClientSecret" Label="@L["payment_gateways.client_secret", "Client secret"]" Variant="Variant.Outlined" InputType="InputType.Password" />
+                </MudItem>
+                @if (Kind is "bnpl")
+                {
+                    <MudItem xs="12" sm="6">
+                        <MudTextField @bind-Value="_row.UserName" Label="@L["payment_gateways.username", "Username"]" Variant="Variant.Outlined" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField @bind-Value="_row.Password" Label="@L["payment_gateways.password", "Password"]" Variant="Variant.Outlined" InputType="InputType.Password" />
+                    </MudItem>
+                }
+            }
+            else if (Kind is "terminal")
+            {
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_row.TerminalId" Label="@L["payment_gateways.terminal", "Terminal id"]" Variant="Variant.Outlined" />
+                </MudItem>
+            }
+            else if (Kind is "mellat")
+            {
+                <MudItem xs="12" sm="4">
+                    <MudTextField @bind-Value="_row.TerminalId" Label="@L["payment_gateways.terminal", "Terminal id"]" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudTextField @bind-Value="_row.UserName" Label="@L["payment_gateways.username", "Username"]" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudTextField @bind-Value="_row.Password" Label="@L["payment_gateways.password", "Password"]" Variant="Variant.Outlined" InputType="InputType.Password" />
+                </MudItem>
+            }
+            else if (Kind is "yapi")
+            {
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_row.MerchantId" Label="@L["payment_gateways.merchant", "Merchant id"]" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_row.TerminalId" Label="@L["payment_gateways.terminal", "Terminal id"]" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_row.PosnetId" Label="@L["payment_gateways.posnet", "Posnet id"]" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_row.EncKey" Label="@L["payment_gateways.enc_key", "Encryption key"]" Variant="Variant.Outlined" InputType="InputType.Password" />
+                </MudItem>
+                <MudItem xs="12">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                        @L["payment_gateways.yapi_hint", "Yapi Kredi asks for the card on the start call. The card is sent once and is not stored. The shop server's IP must be whitelisted at the bank. TRY, USD, EUR and GBP are accepted."]
+                    </MudText>
+                </MudItem>
+            }
+            else if (Kind is "generic")
+            {
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_row.InitiateUrl" Label="@L["payment_gateways.initiate_url", "Start URL"]" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_row.AuthorityJsonPath" Label="@L["payment_gateways.authority_path", "Authority JSON path"]" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_row.RedirectUrlTemplate" Label="@L["payment_gateways.redirect", "Redirect URL template"]" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_row.VerifyUrl" Label="@L["payment_gateways.verify_url", "Verify URL"]" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_row.VerifySuccessContains" Label="@L["payment_gateways.verify_contains", "Verify success contains"]" Variant="Variant.Outlined" />
+                </MudItem>
+            }
+
+            <MudItem xs="12">
+                <MudTextField @bind-Value="_row.CallbackUrl" Label="@L["payment_gateways.callback", "Callback URL"]" Variant="Variant.Outlined"
+                              HelperText="@L["payment_gateways.callback_hint", "Optional. When set, the bank is sent this address instead of the shop's return URL."]" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudSwitch T="bool" @bind-Value="_row.Srtm" Color="Color.Info"
+                           Label="@L["payment_gateways.srtm", "Return to card"]" />
+                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                    @L["payment_gateways.srtm_hint", "When on, a refund asks the gateway to send the money back to the same card before the local refund is recorded. A refusal does not complete the refund. Wallet refunds stay local. ZarinPal, Saman and Mellat return the whole charge only."]
+                </MudText>
+            </MudItem>
+
+            <MudItem xs="12">
+                <MudText Typo="Typo.subtitle2">@L["payment_gateways.ibans", "IBAN shares"]</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                    @(_shares
+                        ? L["payment_gateways.ibans_send", "Percents must add up to 100. ZarinPal keeps the last IBAN with the merchant and sends the earlier ones as wages. Saman and Mellat send every share. Which share is principal and which is profit is not decided here."]
+                        : L["payment_gateways.ibans_block", "This provider cannot send several IBANs. A saved share list is refused when a payment starts. Use ZarinPal, Saman, or Bank Mellat for a split."])
+                </MudText>
+            </MudItem>
+            @foreach (var share in _row.Ibans)
+            {
+                <MudItem xs="12" sm="8">
+                    <MudTextField @bind-Value="share.Iban" Label="@L["payment_gateways.iban", "IBAN"]" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="10" sm="3">
+                    <MudNumericField T="decimal" @bind-Value="share.Percent" Label="@L["payment_gateways.percent", "Percent"]" Variant="Variant.Outlined" Min="0" Max="100" />
+                </MudItem>
+                <MudItem xs="2" sm="1" Class="d-flex align-center">
+                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="@(() => _row.Ibans.Remove(share))" />
+                </MudItem>
+            }
+            <MudItem xs="12">
+                <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Add" OnClick="AddShare">
+                    @L["payment_gateways.add_iban", "Add IBAN"]
+                </MudButton>
+            </MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => MudDialog.Cancel())">@L["cancel", "Cancel"]</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="_busy" OnClick="SaveAsync">@L["save", "Save"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public int WebsiteID { get; set; }
+    [Parameter] public PaymentGatewayAdminRow? Existing { get; set; }
+
+    private PaymentGatewayAdminRow _row = new();
+    private IReadOnlyList<IPaymentGatewayProvider> _providers = [];
+    private bool _busy;
+    private bool _shares;
+
+    private string Kind => _row.Provider switch
+    {
+        "Zarinpal" or "Zibal" => "merchant",
+        "IdPay" or "NextPay" or "PayIr" => "apikey",
+        "PayPing" => "token",
+        "Stripe" => "stripe",
+        "PayPal" => "paypal",
+        "Saman" => "terminal",
+        "Mellat" => "mellat",
+        "YapiKredi" => "yapi",
+        "DigiPay" or "SnappPay" or "TorobPay" => "bnpl",
+        "GenericRedirect" => "generic",
+        _ => "none",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await L.EnsureLoadedAsync();
+        _providers = Registry.All;
+        _row = Existing is null
+            ? new PaymentGatewayAdminRow { WebsiteID = WebsiteID, Provider = _providers.FirstOrDefault()?.Key ?? "" }
+            : Copy(Existing);
+        _row.WebsiteID = WebsiteID;
+        RefreshShares();
+    }
+
+    private void OnProvider(string key)
+    {
+        _row.Provider = key;
+        RefreshShares();
+    }
+
+    private void RefreshShares() =>
+        _shares = Registry.Find(_row.Provider)?.SupportsIbanShares == true;
+
+    private void AddShare() => _row.Ibans.Add(new GatewayIbanShare());
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        var (success, error) = await Gateways.SaveAsync(_row);
+        _busy = false;
+        if (!success)
+        {
+            Snackbar.Add(error ?? L["payment_gateways.save_failed", "Could not save the gateway."], Severity.Error);
+            return;
+        }
+        MudDialog.Close(DialogResult.Ok(true));
+    }
+
+    private static PaymentGatewayAdminRow Copy(PaymentGatewayAdminRow source) => new()
+    {
+        PaymentGatewayID = source.PaymentGatewayID,
+        WebsiteID = source.WebsiteID,
+        Name = source.Name,
+        Provider = source.Provider,
+        IsSandbox = source.IsSandbox,
+        IsActive = source.IsActive,
+        SortOrder = source.SortOrder,
+        CallbackUrl = source.CallbackUrl,
+        Srtm = source.Srtm,
+        MerchantId = source.MerchantId,
+        ApiKey = source.ApiKey,
+        TerminalId = source.TerminalId,
+        UserName = source.UserName,
+        Password = source.Password,
+        PosnetId = source.PosnetId,
+        EncKey = source.EncKey,
+        ClientId = source.ClientId,
+        ClientSecret = source.ClientSecret,
+        Token = source.Token,
+        SecretKey = source.SecretKey,
+        WebhookSecret = source.WebhookSecret,
+        InitiateUrl = source.InitiateUrl,
+        VerifyUrl = source.VerifyUrl,
+        RedirectUrlTemplate = source.RedirectUrlTemplate,
+        AuthorityJsonPath = source.AuthorityJsonPath,
+        VerifySuccessContains = source.VerifySuccessContains,
+        Ibans = source.Ibans.Select(s => new GatewayIbanShare { Iban = s.Iban, Percent = s.Percent }).ToList(),
+    };
+}
