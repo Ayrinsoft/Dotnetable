@@ -18,11 +18,16 @@ public class VendorProductService : IVendorProductService
     // flight and otherwise opens a short-lived context, so nothing is shared across a circuit.
     private readonly IDbContextFactory<AppDbContext> _contextFactory;
     private readonly IExcelExporterRegistry _excel;
+    private readonly IPriceRuleService? _priceRules;
 
-    public VendorProductService(IDbContextFactory<AppDbContext> contextFactory, IExcelExporterRegistry excel)
+    public VendorProductService(
+        IDbContextFactory<AppDbContext> contextFactory,
+        IExcelExporterRegistry excel,
+        IPriceRuleService? priceRules = null)
     {
         _contextFactory = contextFactory;
         _excel = excel;
+        _priceRules = priceRules;
     }
 
     public async Task<PagedResult<VendorProductListItemDto>> GetPagedAsync(int vendorId, GridQuery query, CancellationToken ct = default)
@@ -296,6 +301,9 @@ public class VendorProductService : IVendorProductService
         entity.PurchaseCost = model.PurchaseCost < 0 ? 0 : model.PurchaseCost;
         entity.MarginAmount = model.MarginAmount;
         entity.MarginPercent = model.MarginPercent;
+        entity.PriceRuleManaged = false;
+        entity.PriceRuleUsesStock = false;
+        entity.UnruledReferencePrice = null;
         if (SellMargin.IsConfigured(entity.MarginAmount, entity.MarginPercent))
         {
             var cost = entity.PurchaseCost;
@@ -320,6 +328,8 @@ public class VendorProductService : IVendorProductService
         await _context.SaveChangesAsync(ct);
         // Inventory total for the host variant = sum of store listing stocks.
         await SyncInventoryOnHandFromListingsAsync(entity.WebsiteID, entity.ProductVariantID, ct);
+        if (_priceRules is not null)
+            await _priceRules.ApplyVariantAsync(entity.WebsiteID, entity.ProductVariantID, ct);
         return (true, null, entity);
     }
 

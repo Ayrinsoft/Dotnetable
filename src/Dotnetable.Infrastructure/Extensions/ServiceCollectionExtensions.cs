@@ -173,6 +173,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISlowSellerService, SlowSellerService>();
         services.AddScoped<IBookingService, BookingService>();
         services.AddScoped<IPriceListService, PriceListService>();
+        services.AddScoped<IPriceRuleService, PriceRuleService>();
+        services.AddHostedService<PriceRuleSweepService>();
 
         // E-commerce: inventory / stock / suppliers.
         services.AddScoped<IInventoryService, InventoryService>();

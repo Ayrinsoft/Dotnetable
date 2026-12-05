@@ -1,0 +1,333 @@
+@page "/catalog/price-rules"
+@attribute [Authorize(Policy = RoleKeys.ProductsView)]
+@inject IPriceRuleService PriceRules
+@inject IWebsiteService WebsiteService
+@inject AuthenticationStateProvider AuthState
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IPageLocalizer L
+
+<DNPageTitle Title=@L["price_rules", "Price rules"] />
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
+    <MudStack Spacing="0">
+        <MudText Typo="Typo.h5" Class="fw-bold">@L["price_rules", "Price rules"]</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">
+            @L["price_rules.subtitle", "Add a fixed amount and a percent to products that match a category, brand, supplier, seller, or stock level. The shop keeps reading the stored price."]
+        </MudText>
+    </MudStack>
+    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+        @if (_isMaster)
+        {
+            <WebsiteSelector Value="_websiteId" ValueChanged="OnWebsiteChanged" Websites="_websites"
+                             Label="@L["website", "Website"]" Variant="Variant.Outlined"
+                             Dense="true" Style="min-width:180px" />
+        }
+        @if (_canEdit)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="Create">
+                @L["price_rules.new", "New rule"]
+            </MudButton>
+        }
+    </MudStack>
+</MudStack>
+
+<DNDismissibleAlert StorageKey="price-rules.how" Class="mb-4">
+    @L["price_rules.how", "A markup raises the price. An underlay lowers it. A discount lowers it and keeps the old price as the compare-at price. Higher priority runs first. Turn on “Apply with other rules” to keep going; otherwise lower rules are skipped. Example: 1,000,000 + 10,000 + 1.5% = 1,025,000. An empty filter covers every product on the website. A filled seller override is left alone. Dates are Iran calendar days."]
+</DNDismissibleAlert>
+
+<MudPaper Elevation="0" Class="app-card rounded-lg pa-4">
+    @if (_loading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-3" />
+    }
+    <DNGridView GridHeaderParams="_grid" OnSearchChanged="OnGridChanged">
+        @if (_items.Count == 0)
+        {
+            <tr>
+                <td colspan="8" style="text-align:center; padding:32px;">
+                    <MudText Color="Color.Secondary">@L["price_rules.empty", "No price rules yet."]</MudText>
+                </td>
+            </tr>
+        }
+        else
+        {
+            @foreach (var rule in _items)
+            {
+                <tr>
+                    <td>@rule.Name</td>
+                    <td>@KindLabel(rule.Kind)</td>
+                    <td>@rule.Priority</td>
+                    <td>@rule.Amount.ToString("0.####") + @rule.Percent.ToString("0.####")%</td>
+                    <td>@Window(rule)</td>
+                    <td>@Filters(rule)</td>
+                    <td>
+                        <MudChip T="string" Size="Size.Small" Color="@(rule.IsActive ? Color.Success : Color.Default)">
+                            @(rule.IsActive ? L["active", "Active"] : L["inactive", "Inactive"])
+                        </MudChip>
+                    </td>
+                    <td>
+                        <MudStack Row="true" Spacing="0">
+                            @if (_canEdit)
+                            {
+                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => EditAsync(rule.PriceRuleID))" />
+                            }
+                            @if (_canDelete)
+                            {
+                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(rule))" />
+                            }
+                        </MudStack>
+                    </td>
+                </tr>
+            }
+        }
+    </DNGridView>
+</MudPaper>
+
+<MudDialog @bind-Visible="_editorOpen" Options="_dialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h6">
+            @(_edit.PriceRuleID > 0 ? L["price_rules.edit", "Edit price rule"] : L["price_rules.new", "New rule"])
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudGrid Spacing="2">
+            <MudItem xs="12" md="8">
+                <MudTextField @bind-Value="_edit.Name" Label="@L["name", "Name"]" Variant="Variant.Outlined" Required="true" />
+            </MudItem>
+            <MudItem xs="12" md="4">
+                <MudSelect T="byte" @bind-Value="_edit.Kind" Label="@L["price_rules.kind", "Kind"]" Variant="Variant.Outlined">
+                    <MudSelectItem T="byte" Value="@((byte)PriceRuleKind.Markup)">@L["price_rules.kind.markup", "Markup (raises the price)"]</MudSelectItem>
+                    <MudSelectItem T="byte" Value="@((byte)PriceRuleKind.Underlay)">@L["price_rules.kind.underlay", "Underlay (lowers the price)"]</MudSelectItem>
+                    <MudSelectItem T="byte" Value="@((byte)PriceRuleKind.Discount)">@L["price_rules.kind.discount", "Discount (lowers the price and shows the old price)"]</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" md="4">
+                <MudNumericField T="decimal" @bind-Value="_edit.Amount" Label="@L["price_rules.amount", "Fixed amount"]" Variant="Variant.Outlined" Min="0" />
+            </MudItem>
+            <MudItem xs="12" md="4">
+                <MudNumericField T="decimal" @bind-Value="_edit.Percent" Label="@L["price_rules.percent", "Percent"]" Variant="Variant.Outlined" Min="0"
+                                 HelperText="@L["price_rules.percent_help", "Percent of the price at the moment this rule runs."]" />
+            </MudItem>
+            <MudItem xs="12" md="4">
+                <MudNumericField T="int" @bind-Value="_edit.Priority" Label="@L["price_rules.priority", "Priority"]" Variant="Variant.Outlined"
+                                 HelperText="@L["price_rules.priority_help", "Higher number runs first."]" />
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudDatePicker @bind-Date="_edit.StartsOn" Label="@L["price_rules.starts", "From"]" Variant="Variant.Outlined" Clearable="true" />
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudDatePicker @bind-Date="_edit.EndsOn" Label="@L["price_rules.ends", "Through"]" Variant="Variant.Outlined" Clearable="true" />
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudNumericField T="int?" @bind-Value="_edit.StockBelow" Label="@L["price_rules.stock_below", "Only when stock is under"]" Variant="Variant.Outlined" Min="1" Clearable="true"
+                                 HelperText="@L["price_rules.stock_help", "50 means the rule runs only while stock is below 50. Leave empty to ignore stock."]" />
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudNumericField T="int?" @bind-Value="_edit.ProductID" Label="@L["price_rules.product", "Product id"]" Variant="Variant.Outlined" Min="1" Clearable="true"
+                                 HelperText="@L["price_rules.product_help", "Leave empty for every product that matches the other filters."]" />
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudSelect T="int?" @bind-Value="_edit.ProductCategoryID" Label="@L["category", "Category"]" Variant="Variant.Outlined" Clearable="true" AnchorOrigin="Origin.BottomCenter">
+                    @foreach (var item in _lookups.Categories)
+                    {
+                        <MudSelectItem T="int?" Value="@((int?)item.Id)">@item.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudSelect T="int?" @bind-Value="_edit.BrandID" Label="@L["brand", "Brand"]" Variant="Variant.Outlined" Clearable="true" AnchorOrigin="Origin.BottomCenter">
+                    @foreach (var item in _lookups.Brands)
+                    {
+                        <MudSelectItem T="int?" Value="@((int?)item.Id)">@item.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudSelect T="int?" @bind-Value="_edit.SupplierID" Label="@L["supplier", "Supplier"]" Variant="Variant.Outlined" Clearable="true" AnchorOrigin="Origin.BottomCenter">
+                    @foreach (var item in _lookups.Suppliers)
+                    {
+                        <MudSelectItem T="int?" Value="@((int?)item.Id)">@item.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudSelect T="int?" @bind-Value="_edit.VendorID" Label="@L["vendor", "Seller"]" Variant="Variant.Outlined" Clearable="true" AnchorOrigin="Origin.BottomCenter">
+                    @foreach (var item in _lookups.Vendors)
+                    {
+                        <MudSelectItem T="int?" Value="@((int?)item.Id)">@item.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudSwitch T="bool" @bind-Value="_edit.ApplyWithOther" Color="Color.Primary"
+                           Label="@L["price_rules.apply_with_other", "Apply with other rules"]" />
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudSwitch T="bool" @bind-Value="_edit.IsActive" Color="Color.Success"
+                           Label="@L["active", "Active"]" />
+            </MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="CloseEditor">@L["cancel", "Cancel"]</MudButton>
+        @if (_canEdit)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_saving" OnClick="SaveAsync">
+                @L["save", "Save"]
+            </MudButton>
+        }
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private bool _loading = true;
+    private bool _saving;
+    private bool _isMaster;
+    private bool _canEdit;
+    private bool _canDelete;
+    private bool _editorOpen;
+    private int _websiteId;
+    private List<PriceRuleListItemDto> _items = new();
+    private List<Website> _websites = new();
+    private PriceRuleLookups _lookups = new();
+    private PriceRuleEditDto _edit = new();
+    private GridViewHeaderParameters _grid = new();
+    private readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseOnEscapeKey = true };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await L.EnsureLoadedAsync();
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        _isMaster = user.HasClaim(AdminClaimTypes.Master, "true");
+        _canEdit = AdminPolicies.Allows(user, RoleKeys.ProductsEdit);
+        _canDelete = AdminPolicies.Allows(user, RoleKeys.ProductsDelete);
+        int.TryParse(user.FindFirst(AdminClaimTypes.WebsiteId)?.Value, out _websiteId);
+        if (_isMaster) _websites = (await WebsiteService.GetAllAsync()).ToList();
+
+        _grid = new GridViewHeaderParameters
+        {
+            Pagination = new PaginationModel { PageSize = 25 },
+            HeaderItems =
+            [
+                new() { ColumnTitle = L["name", "Name"], ColumnName = "Name", HasSearch = true },
+                new() { ColumnTitle = L["price_rules.kind", "Kind"], ColumnName = "" },
+                new() { ColumnTitle = L["price_rules.priority", "Priority"], ColumnName = "" },
+                new() { ColumnTitle = L["price_rules.amount", "Fixed amount"], ColumnName = "" },
+                new() { ColumnTitle = L["price_rules.window", "Window"], ColumnName = "" },
+                new() { ColumnTitle = L["price_rules.filters", "Filters"], ColumnName = "" },
+                new() { ColumnTitle = L["status", "Status"], ColumnName = "" },
+                new() { ColumnTitle = "", ColumnName = "" },
+            ],
+        };
+        await LoadAsync();
+    }
+
+    private async Task OnWebsiteChanged(int id)
+    {
+        _websiteId = id;
+        await LoadAsync();
+    }
+
+    private Task OnGridChanged(GridViewHeaderParameters _) => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        var result = await PriceRules.GetPagedAsync(_websiteId > 0 ? _websiteId : null, _grid.ToQuery());
+        _items = result.Items.ToList();
+        _grid.Pagination.MaxLength = result.TotalCount;
+        _loading = false;
+    }
+
+    private async Task Create()
+    {
+        if (_websiteId <= 0)
+        {
+            Snackbar.Add(L["price_rules.pick_website", "Choose a website first."], Severity.Warning);
+            return;
+        }
+        _lookups = await PriceRules.GetLookupsAsync(_websiteId);
+        _edit = new PriceRuleEditDto { WebsiteID = _websiteId, IsActive = true, Kind = (byte)PriceRuleKind.Markup };
+        _editorOpen = true;
+    }
+
+    private async Task EditAsync(int id)
+    {
+        var edit = await PriceRules.GetAsync(id);
+        if (edit is null) return;
+        _lookups = await PriceRules.GetLookupsAsync(edit.WebsiteID);
+        _edit = edit;
+        _editorOpen = true;
+    }
+
+    private void CloseEditor() => _editorOpen = false;
+
+    private async Task SaveAsync()
+    {
+        if (_saving) return;
+        _saving = true;
+        try
+        {
+            _edit.WebsiteID = _edit.PriceRuleID > 0 ? _edit.WebsiteID : _websiteId;
+            var result = await PriceRules.SaveAsync(_edit);
+            if (!result.Success)
+            {
+                Snackbar.Add(result.Error ?? L["save_failed", "Save failed."], Severity.Error);
+                return;
+            }
+            Snackbar.Add(string.Format(L["price_rules.saved", "Saved. {0} prices updated."], result.PricesUpdated), Severity.Success);
+            _editorOpen = false;
+            await LoadAsync();
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task DeleteAsync(PriceRuleListItemDto rule)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            L["price_rules.delete", "Delete price rule"],
+            L["price_rules.delete_confirm", "Delete this rule and put the matching prices back?"],
+            yesText: L["delete", "Delete"], cancelText: L["cancel", "Cancel"]);
+        if (confirmed != true) return;
+        var result = await PriceRules.DeleteAsync(rule.PriceRuleID);
+        if (!result.Success)
+        {
+            Snackbar.Add(result.Error ?? L["save_failed", "Save failed."], Severity.Error);
+            return;
+        }
+        Snackbar.Add(string.Format(L["price_rules.saved", "Saved. {0} prices updated."], result.PricesUpdated), Severity.Success);
+        await LoadAsync();
+    }
+
+    private string KindLabel(byte kind) => kind switch
+    {
+        (byte)PriceRuleKind.Underlay => L["price_rules.kind.underlay_short", "Underlay"],
+        (byte)PriceRuleKind.Discount => L["price_rules.kind.discount_short", "Discount"],
+        _ => L["price_rules.kind.markup_short", "Markup"],
+    };
+
+    private string Window(PriceRuleListItemDto rule)
+    {
+        if (rule.StartsOn is null && rule.EndsOn is null) return L["price_rules.always", "Always"];
+        var start = rule.StartsOn?.ToString("yyyy-MM-dd") ?? "…";
+        var end = rule.EndsOn?.ToString("yyyy-MM-dd") ?? "…";
+        return $"{start} – {end}";
+    }
+
+    private string Filters(PriceRuleListItemDto rule)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrEmpty(rule.CategoryName)) parts.Add(rule.CategoryName);
+        if (!string.IsNullOrEmpty(rule.BrandName)) parts.Add(rule.BrandName);
+        if (!string.IsNullOrEmpty(rule.SupplierName)) parts.Add(rule.SupplierName);
+        if (!string.IsNullOrEmpty(rule.VendorName)) parts.Add(rule.VendorName);
+        if (rule.ProductID is int productId) parts.Add("#" + productId);
+        if (rule.StockBelow is int below) parts.Add("<" + below);
+        if (rule.ApplyWithOther) parts.Add(L["price_rules.stacks", "Stacks"]);
+        return parts.Count == 0 ? L["price_rules.all_products", "All products"] : string.Join(" · ", parts);
+    }
+}

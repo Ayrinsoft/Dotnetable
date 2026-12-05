@@ -6193,6 +6193,98 @@ namespace Dotnetable.Migrations.Sqlite.Migrations
                     b.ToTable("PriceListItems");
                 });
 
+            modelBuilder.Entity("Dotnetable.Domain.Entities.PriceRule", b =>
+                {
+                    b.Property<int>("PriceRuleID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("ApplyWithOther")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("BrandID")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTime?>("EndsOn")
+                        .HasColumnType("datetime");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Percent")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ProductCategoryID")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ProductID")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("StartsOn")
+                        .HasColumnType("datetime");
+
+                    b.Property<int?>("StockBelow")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("SupplierID")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime");
+
+                    b.Property<int?>("VendorID")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("WebsiteID")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("PriceRuleID");
+
+                    b.HasIndex(new[] { "BrandID" }, "IX_PriceRules_BrandID");
+
+                    b.HasIndex(new[] { "ProductCategoryID" }, "IX_PriceRules_ProductCategoryID");
+
+                    b.HasIndex(new[] { "ProductID" }, "IX_PriceRules_ProductID");
+
+                    b.HasIndex(new[] { "SupplierID" }, "IX_PriceRules_SupplierID");
+
+                    b.HasIndex(new[] { "VendorID" }, "IX_PriceRules_VendorID");
+
+                    b.HasIndex(new[] { "WebsiteID" }, "IX_PriceRules_WebsiteID");
+
+                    b.ToTable("PriceRules");
+                });
+
+            modelBuilder.Entity("Dotnetable.Domain.Entities.PriceRuleSiteState", b =>
+                {
+                    b.Property<int>("WebsiteID")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("AppliedOn")
+                        .HasColumnType("datetime");
+
+                    b.HasKey("WebsiteID");
+
+                    b.ToTable("PriceRuleSiteStates");
+                });
+
             modelBuilder.Entity("Dotnetable.Domain.Entities.Product", b =>
                 {
                     b.Property<int>("ProductID")
@@ -6820,6 +6912,16 @@ namespace Dotnetable.Migrations.Sqlite.Migrations
                     b.Property<decimal?>("OverridePrice")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("PriceRuleManaged")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("PriceRuleUsesStock")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
                     b.Property<int>("ProductID")
                         .HasColumnType("INTEGER");
 
@@ -6842,6 +6944,15 @@ namespace Dotnetable.Migrations.Sqlite.Migrations
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("UnruledCompareAtPrice")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("UnruledCompareAtPriceUsd")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("UnruledReferencePrice")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("WebsiteID")
@@ -9435,6 +9546,16 @@ namespace Dotnetable.Migrations.Sqlite.Migrations
                     b.Property<decimal?>("OverridePriceLocal")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("PriceRuleManaged")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("PriceRuleUsesStock")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
                     b.Property<int>("ProductVariantID")
                         .HasColumnType("INTEGER");
 
@@ -9454,6 +9575,9 @@ namespace Dotnetable.Migrations.Sqlite.Migrations
 
                     b.Property<int>("StockQuantity")
                         .HasColumnType("INTEGER");
+
+                    b.Property<decimal?>("UnruledReferencePrice")
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("VendorID")
                         .HasColumnType("INTEGER");
@@ -13367,6 +13491,54 @@ namespace Dotnetable.Migrations.Sqlite.Migrations
                         .HasConstraintName("FK_PriceListItems_PriceLists");
 
                     b.Navigation("PriceList");
+                });
+
+            modelBuilder.Entity("Dotnetable.Domain.Entities.PriceRule", b =>
+                {
+                    b.HasOne("Dotnetable.Domain.Entities.Brand", null)
+                        .WithMany()
+                        .HasForeignKey("BrandID")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("FK_PriceRules_Brands");
+
+                    b.HasOne("Dotnetable.Domain.Entities.ProductCategory", null)
+                        .WithMany()
+                        .HasForeignKey("ProductCategoryID")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("FK_PriceRules_ProductCategories");
+
+                    b.HasOne("Dotnetable.Domain.Entities.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductID")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("FK_PriceRules_Products");
+
+                    b.HasOne("Dotnetable.Domain.Entities.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierID")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("FK_PriceRules_Suppliers");
+
+                    b.HasOne("Dotnetable.Domain.Entities.Vendor", null)
+                        .WithMany()
+                        .HasForeignKey("VendorID")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("FK_PriceRules_Vendors");
+
+                    b.HasOne("Dotnetable.Domain.Entities.Website", null)
+                        .WithMany()
+                        .HasForeignKey("WebsiteID")
+                        .IsRequired()
+                        .HasConstraintName("FK_PriceRules_Websites");
+                });
+
+            modelBuilder.Entity("Dotnetable.Domain.Entities.PriceRuleSiteState", b =>
+                {
+                    b.HasOne("Dotnetable.Domain.Entities.Website", null)
+                        .WithMany()
+                        .HasForeignKey("WebsiteID")
+                        .IsRequired()
+                        .HasConstraintName("FK_PriceRuleSiteStates_Websites");
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Product", b =>

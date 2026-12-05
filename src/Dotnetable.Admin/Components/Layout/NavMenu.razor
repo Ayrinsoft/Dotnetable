@@ -375,6 +375,9 @@
                 <AuthorizeView Policy="@RoleKeys.PriceListsView" Context="pl">
                     <MudNavLink Href="/catalog/price-lists" Icon="@Icons.Material.Filled.RequestQuote">@L["price_lists", "Price lists"]</MudNavLink>
                 </AuthorizeView>
+                <AuthorizeView Policy="@RoleKeys.ProductsView" Context="prules">
+                    <MudNavLink Href="/catalog/price-rules" Icon="@Icons.Material.Filled.PriceChange">@L["price_rules", "Price rules"]</MudNavLink>
+                </AuthorizeView>
                 <AuthorizeView Policy="@RoleKeys.CatalogTaxonomyView" Context="pcat">
                     <MudNavLink Href="/catalog/categories" Icon="@Icons.Material.Filled.Category">@L["categories", "Categories"]</MudNavLink>
                     <MudNavLink Href="/catalog/categories/visibility" Icon="@Icons.Material.Filled.Visibility">@L["catalog.visibility", "Visible categories"]</MudNavLink>

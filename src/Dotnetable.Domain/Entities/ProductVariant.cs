@@ -45,6 +45,20 @@ public partial class ProductVariant
     /// <summary>Profit percent of the purchase cost. 1.5 means 1.5 percent of the cost, not of cost plus the fixed amount.</summary>
     public decimal MarginPercent { get; set; }
 
+    /// <summary>Sell price before catalog price rules. Null when no rule is currently applied.</summary>
+    public decimal? UnruledReferencePrice { get; set; }
+
+    /// <summary>Compare-at before a discount rule replaced it.</summary>
+    public decimal? UnruledCompareAtPrice { get; set; }
+
+    public decimal? UnruledCompareAtPriceUsd { get; set; }
+
+    /// <summary>True when <see cref="ReferencePrice"/> was written by a catalog price rule.</summary>
+    public bool PriceRuleManaged { get; set; }
+
+    /// <summary>True when a stock-threshold rule took part. The minute sweep only revisits these rows.</summary>
+    public bool PriceRuleUsesStock { get; set; }
+
     public bool IsActive { get; set; }
 
     public DateTime CreatedAt { get; set; }

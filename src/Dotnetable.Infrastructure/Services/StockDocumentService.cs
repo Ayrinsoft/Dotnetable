@@ -20,6 +20,7 @@ public class StockDocumentService : IStockDocumentService
     private readonly IVendorProductService _vendorProducts;
     private readonly IAdminNotificationService _notifications;
     private readonly IFinancialLedgerService _ledger;
+    private readonly IPriceRuleService? _priceRules;
 
     public StockDocumentService(
         IDbContextFactory<AppDbContext> contextFactory,
@@ -27,7 +28,8 @@ public class StockDocumentService : IStockDocumentService
         IInventoryService inventory,
         IVendorProductService vendorProducts,
         IAdminNotificationService notifications,
-        IFinancialLedgerService ledger)
+        IFinancialLedgerService ledger,
+        IPriceRuleService? priceRules = null)
     {
         _contextFactory = contextFactory;
         _warehouses = warehouses;
@@ -35,6 +37,7 @@ public class StockDocumentService : IStockDocumentService
         _vendorProducts = vendorProducts;
         _notifications = notifications;
         _ledger = ledger;
+        _priceRules = priceRules;
     }
 
     public async Task<PagedResult<StockDocument>> GetPagedAsync(int websiteId, byte? status, byte? type, GridQuery query, CancellationToken ct = default, bool excludeReturns = false)
@@ -1255,6 +1258,8 @@ public class StockDocumentService : IStockDocumentService
 
         await RepriceMarginedAsync(context, websiteId, variantId, ct);
         await context.SaveChangesAsync(ct);
+        if (_priceRules is not null)
+            await _priceRules.ApplyVariantAsync(websiteId, variantId, ct);
     }
 
     private async Task RepriceMarginedAsync(AppDbContext context, int websiteId, int variantId, CancellationToken ct)
@@ -1278,6 +1283,9 @@ public class StockDocumentService : IStockDocumentService
             listing.ReferencePrice = SellMargin.Price(cost, listing.MarginAmount, listing.MarginPercent);
             listing.OverridePriceLocal = null;
             listing.OverridePrice = null;
+            listing.PriceRuleManaged = false;
+            listing.PriceRuleUsesStock = false;
+            listing.UnruledReferencePrice = null;
             var usd = StockCost.ToUsd(listing.ReferencePrice, rate);
             if (usd > 0) listing.ReferencePriceUsd = usd;
         }
@@ -1290,6 +1298,11 @@ public class StockDocumentService : IStockDocumentService
             if (cost > 0)
             {
                 variant.ReferencePrice = SellMargin.Price(cost, variant.MarginAmount, variant.MarginPercent);
+                variant.PriceRuleManaged = false;
+                variant.PriceRuleUsesStock = false;
+                variant.UnruledReferencePrice = null;
+                variant.UnruledCompareAtPrice = null;
+                variant.UnruledCompareAtPriceUsd = null;
                 var usd = StockCost.ToUsd(variant.ReferencePrice, rate);
                 if (usd > 0) variant.ReferencePriceUsd = usd;
             }

@@ -22,17 +22,20 @@ public class ProductService : IProductService
     private readonly IVendorService _vendors;
 
     private readonly IIndexNowNotifier _indexNow;
+    private readonly IPriceRuleService? _priceRules;
 
     public ProductService(
         IDbContextFactory<AppDbContext> contextFactory,
         ICurrencyConversionService currency,
         IVendorService vendors,
-        IIndexNowNotifier? indexNow = null)
+        IIndexNowNotifier? indexNow = null,
+        IPriceRuleService? priceRules = null)
     {
         _contextFactory = contextFactory;
         _currency = currency;
         _vendors = vendors;
         _indexNow = indexNow ?? NullIndexNowNotifier.Instance;
+        _priceRules = priceRules;
     }
 
     // ── Admin management ────────────────────────────────────────────
@@ -561,6 +564,11 @@ public class ProductService : IProductService
                 current.MarginAmount = v.MarginAmount;
                 current.MarginPercent = v.MarginPercent;
                 current.IsActive = v.IsActive;
+                current.PriceRuleManaged = false;
+                current.PriceRuleUsesStock = false;
+                current.UnruledReferencePrice = null;
+                current.UnruledCompareAtPrice = null;
+                current.UnruledCompareAtPriceUsd = null;
 
                 if (priceChanged)
                     AppendPriceHistory(_context, current.ProductVariantID, v.ReferencePrice, v.CompareAtPrice, v.ReferencePriceUsd, v.CompareAtPriceUsd, now, changedByMemberId);
@@ -591,6 +599,12 @@ public class ProductService : IProductService
             await _context.ProductVariantPriceHistories
                 .Where(h => historyVariantIds.Contains(h.ProductVariantID) && h.RecordedAt < cutoff)
                 .ExecuteDeleteAsync(ct);
+        }
+
+        if (_priceRules is not null)
+        {
+            foreach (var id in historyVariantIds)
+                await _priceRules.ApplyVariantAsync(product.WebsiteID, id, ct);
         }
     }
 

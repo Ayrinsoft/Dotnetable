@@ -1396,8 +1396,8 @@ window.DOCS_ADMIN = {
               fa: "Products → New. General (عنوان، اسلاگ، نوع، توضیح)، طبقه‌بندی، واریانت/SKU، قیمت، مدیا را پر کنید.",
             },
             {
-              en: "Save. For physical goods, ensure inventory/vendor stock is set so items are sellable. Next to the customer price set purchase cost, a fixed profit, and a percent of that cost. 1,000,000 + 10,000 + 1.5% sells at 1,025,000. Leave both profit fields at zero to keep a price you typed. The same three fields are on each seller row; that row is the price the customer pays. A later receipt reprices a row that has a margin, using the typed cost, or the warehouse average when the typed cost is zero.",
-              fa: "ذخیره. برای کالای فیزیکی موجودی فروشنده را بگذارید تا قابل‌فروش شود. کنار قیمت مشتری بهای خرید، سود ثابت و درصد همان بها را بگذارید. ۱٬۰۰۰٬۰۰۰ + ۱۰٬۰۰۰ + ۱٫۵٪ می‌شود ۱٬۰۲۵٬۰۰۰. اگر هر دو سود صفر باشند، قیمتی که تایپ کرده‌اید می‌ماند. همین سه فیلد روی هر ردیف فروشنده است و قیمت مشتری همان ردیف است. رسید بعدی، ردیفی که حاشیه دارد را دوباره قیمت می‌کند: بهای تایپ‌شده، یا اگر صفر باشد میانگین انبار.",
+              en: "Save. For physical goods, ensure inventory/vendor stock is set so items are sellable. Next to the customer price set purchase cost, a fixed profit, and a percent of that cost. 1,000,000 + 10,000 + 1.5% sells at 1,025,000. Leave both profit fields at zero to keep a price you typed. The same three fields are on each seller row; that row is the price the customer pays. A later receipt reprices a row that has a margin, using the typed cost, or the warehouse average when the typed cost is zero. Catalog → Price rules can then raise or lower that stored price for a category, brand, supplier, seller, or stock level.",
+              fa: "ذخیره. برای کالای فیزیکی موجودی فروشنده را بگذارید تا قابل‌فروش شود. کنار قیمت مشتری بهای خرید، سود ثابت و درصد همان بها را بگذارید. ۱٬۰۰۰٬۰۰۰ + ۱۰٬۰۰۰ + ۱٫۵٪ می‌شود ۱٬۰۲۵٬۰۰۰. اگر هر دو سود صفر باشند، قیمتی که تایپ کرده‌اید می‌ماند. همین سه فیلد روی هر ردیف فروشنده است و قیمت مشتری همان ردیف است. رسید بعدی، ردیفی که حاشیه دارد را دوباره قیمت می‌کند: بهای تایپ‌شده، یا اگر صفر باشد میانگین انبار. Catalog → Price rules بعد از آن می‌تواند همان قیمت ذخیره‌شده را برای یک دسته، برند، تأمین‌کننده، فروشنده یا سطح موجودی بالا یا پایین ببرد.",
             },
             {
               en: "Use **Preview** (list eye icon, edit header, or invoice/order line link) at `/catalog/products/{id}/preview?variantId=` — storefront-like view of gallery, description, variants, attributes, warranties. Works for **unpublished / inactive** products so you can QA before publish.",
@@ -1438,7 +1438,7 @@ window.DOCS_ADMIN = {
             },
           ],
           relatedApi: ["products", "inventory", "price-lists"],
-          related: ["slow-sellers", "price-lists", "catalog-categories", "attributes", "brands", "vendors", "inventory-stock"],
+          related: ["slow-sellers", "price-lists", "price-rules", "catalog-categories", "attributes", "brands", "vendors", "inventory-stock"],
           keywords: [
             { en: "sku variant price", fa: "کد کالا واریانت قیمت" },
           ],
@@ -1532,6 +1532,53 @@ window.DOCS_ADMIN = {
           related: ["products", "currency-rates"],
           keywords: [
             { en: "price list steel rates no products", fa: "لیست قیمت استیل بدون محصول" },
+          ],
+        },
+        {
+          id: "price-rules",
+          title: { en: "Price rules", fa: "قوانین قیمت" },
+          adminPath: "/catalog/price-rules",
+          summary: {
+            en: "Batch markup, underlay, or discount on stored sell prices. Search and the product page keep reading that stored price.",
+            fa: "روکش، زیرکش یا تخفیف دسته‌ای روی قیمت فروش ذخیره‌شده. جستجو و صفحه محصول همان قیمت ذخیره‌شده را می‌خوانند.",
+          },
+          purpose: [
+            {
+              en: "A rule adds a fixed amount and a percent. Markup raises the price. Underlay lowers it. Discount lowers it and sets compare-at to the price from before the rule, so the old price can show struck through.",
+              fa: "هر قانون یک مبلغ ثابت و یک درصد می‌گذارد. روکش قیمت را بالا می‌برد. زیرکش آن را پایین می‌آورد. تخفیف آن را پایین می‌آورد و قیمت قبلی را به‌عنوان قیمت قبل از تخفیف نگه می‌دارد.",
+            },
+            {
+              en: "Filters are category (including its subcategories), brand, supplier (a variant that has a stock movement from that supplier), seller, one product id, and stock under a number. Leave them empty to cover every product on the website. A listing with a filled price override is left alone.",
+              fa: "فیلترها: دسته (با زیردسته‌ها)، برند، تأمین‌کننده (واریانتی که گردش انبار از آن تأمین‌کننده دارد)، فروشنده، شناسه یک محصول، و موجودی کمتر از یک عدد. اگر خالی بمانند همه محصولات همان وب‌سایت را می‌گیرند. ردیف فروشنده‌ای که قیمت جایگزین پر داشته باشد دست نمی‌خورد.",
+            },
+            {
+              en: "Higher priority runs first. If “Apply with other rules” is off, lower rules are skipped. If it is on, the next rule runs on the price this one just produced. Dates are inclusive Iran calendar days, for example 1 Esfand through the end of Farvardin.",
+              fa: "عدد اولویت بالاتر اول اجرا می‌شود. اگر «اعمال همراه قوانین دیگر» خاموش باشد، قانون‌های پایین‌تر رد می‌شوند. اگر روشن باشد، قانون بعدی روی قیمتی که این یکی ساخته اجرا می‌شود. تاریخ‌ها روز تقویم ایران‌اند و خود ابتدا و انتها را شامل می‌شوند، مثلاً ۱ اسفند تا پایان فروردین.",
+            },
+          ],
+          howTo: [
+            {
+              en: "Catalog → Price rules → New. Pick markup, enter 10,000 and 1.5, and a category or other filter. Save writes the prices immediately. 1,000,000 becomes 1,025,000.",
+              fa: "Catalog → Price rules → New. روکش را انتخاب کنید، ۱۰٬۰۰۰ و ۱٫۵ و یک دسته یا فیلتر دیگر بگذارید. ذخیره همان لحظه قیمت‌ها را می‌نویسد. ۱٬۰۰۰٬۰۰۰ می‌شود ۱٬۰۲۵٬۰۰۰.",
+            },
+            {
+              en: "Set From and Through for a season, then a second rule with later dates and a different amount. When the first day is outside the window, the stored price goes back to the price before the rule (the margin or the price you typed) and the next open rule is applied.",
+              fa: "از و تا را برای یک فصل بگذارید، بعد قانون دوم با تاریخ‌های بعدی و مبلغ دیگر. وقتی امروز بیرون از بازه باشد، قیمت ذخیره‌شده به قیمت قبل از قانون (حاشیه سود یا قیمتی که تایپ کرده‌اید) برمی‌گردد و قانون باز بعدی اعمال می‌شود.",
+            },
+            {
+              en: "“Only when stock is under 50” waits until sellable stock is below 50. Unlimited digital stock does not match. That check runs about once a minute, and only on rows under the threshold or already using a stock rule. Saving a rule or a product price applies at once.",
+              fa: "«فقط وقتی موجودی کمتر از ۵۰ است» تا وقتی موجودی قابل‌فروش زیر ۵۰ نرفته صبر می‌کند. موجودی نامحدود دیجیتال شامل نمی‌شود. این بررسی حدود هر یک دقیقه یک‌بار است و فقط ردیف‌های زیر آستانه یا ردیف‌هایی که قبلاً با قانون موجودی قیمت خورده‌اند. ذخیره قانون یا قیمت محصول همان لحظه اعمال می‌شود.",
+            },
+          ],
+          tips: [
+            {
+              en: "The per-variant margin (cost + fixed + percent of cost) is still the base. Rules sit on top of that stored price. Coupons stay a separate checkout discount. Published price lists are still a rate sheet, not the cart.",
+              fa: "حاشیه سود هر واریانت (بها + مبلغ ثابت + درصد بها) هنوز قیمت پایه است. قانون‌ها روی همان قیمت ذخیره‌شده می‌نشینند. کوپن تخفیف جداگانه تسویه‌حساب است. لیست قیمت منتشرشده هنوز برگه نرخ است، نه سبد خرید.",
+            },
+          ],
+          related: ["products", "price-lists", "coupons", "inventory-stock"],
+          keywords: [
+            { en: "price rule markup discount category supplier season stock", fa: "قانون قیمت روکش تخفیف دسته تامین کننده فصل موجودی" },
           ],
         },
         {

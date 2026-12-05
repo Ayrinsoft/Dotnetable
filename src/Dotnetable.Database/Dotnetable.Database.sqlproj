@@ -83,6 +83,8 @@
     <Build Include="ContentVersions.sql" />
     <Build Include="PriceLists.sql" />
     <Build Include="PriceListItems.sql" />
+    <Build Include="PriceRules.sql" />
+    <Build Include="PriceRuleSiteStates.sql" />
     <Build Include="WebsiteRedirects.sql" />
     <Build Include="ShortLinks.sql" />
     <Build Include="PageTranslations.sql" />

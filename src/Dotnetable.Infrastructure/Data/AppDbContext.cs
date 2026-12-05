@@ -257,6 +257,10 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<PriceListItem> PriceListItems { get; set; }
 
+    public virtual DbSet<PriceRule> PriceRules { get; set; }
+
+    public virtual DbSet<PriceRuleSiteState> PriceRuleSiteStates { get; set; }
+
     public virtual DbSet<Product> Products { get; set; }
 
     public virtual DbSet<ProductInstagramPublication> ProductInstagramPublications { get; set; }
@@ -3176,6 +3180,59 @@ public partial class AppDbContext : DbContext
                 .HasConstraintName("FK_ContentVersions_Websites");
         });
 
+        modelBuilder.Entity<PriceRule>(entity =>
+        {
+            entity.HasIndex(e => e.WebsiteID, "IX_PriceRules_WebsiteID");
+            entity.HasIndex(e => e.ProductCategoryID, "IX_PriceRules_ProductCategoryID");
+            entity.HasIndex(e => e.BrandID, "IX_PriceRules_BrandID");
+            entity.HasIndex(e => e.SupplierID, "IX_PriceRules_SupplierID");
+            entity.HasIndex(e => e.VendorID, "IX_PriceRules_VendorID");
+            entity.HasIndex(e => e.ProductID, "IX_PriceRules_ProductID");
+
+            entity.Property(e => e.Name).HasMaxLength(200);
+            entity.Property(e => e.Amount).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.Percent).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.StartsOn).HasColumnType("datetime");
+            entity.Property(e => e.EndsOn).HasColumnType("datetime");
+            entity.Property(e => e.CreatedAt).HasColumnType("datetime");
+            entity.Property(e => e.UpdatedAt).HasColumnType("datetime");
+
+            entity.HasOne<Website>().WithMany()
+                .HasForeignKey(e => e.WebsiteID)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_PriceRules_Websites");
+            entity.HasOne<ProductCategory>().WithMany()
+                .HasForeignKey(e => e.ProductCategoryID)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("FK_PriceRules_ProductCategories");
+            entity.HasOne<Brand>().WithMany()
+                .HasForeignKey(e => e.BrandID)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("FK_PriceRules_Brands");
+            entity.HasOne<Supplier>().WithMany()
+                .HasForeignKey(e => e.SupplierID)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("FK_PriceRules_Suppliers");
+            entity.HasOne<Vendor>().WithMany()
+                .HasForeignKey(e => e.VendorID)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("FK_PriceRules_Vendors");
+            entity.HasOne<Product>().WithMany()
+                .HasForeignKey(e => e.ProductID)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("FK_PriceRules_Products");
+        });
+
+        modelBuilder.Entity<PriceRuleSiteState>(entity =>
+        {
+            entity.HasKey(e => e.WebsiteID);
+            entity.Property(e => e.AppliedOn).HasColumnType("datetime");
+            entity.HasOne<Website>().WithMany()
+                .HasForeignKey(e => e.WebsiteID)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_PriceRuleSiteStates_Websites");
+        });
+
         modelBuilder.Entity<PriceList>(entity =>
         {
             entity.HasIndex(e => e.WebsiteID, "IX_PriceLists_WebsiteID");
@@ -3625,6 +3682,11 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.PurchaseCost).HasColumnType("decimal(18, 4)").HasDefaultValue(0m);
             entity.Property(e => e.MarginAmount).HasColumnType("decimal(18, 4)").HasDefaultValue(0m);
             entity.Property(e => e.MarginPercent).HasColumnType("decimal(18, 4)").HasDefaultValue(0m);
+            entity.Property(e => e.UnruledReferencePrice).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.UnruledCompareAtPrice).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.UnruledCompareAtPriceUsd).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.PriceRuleManaged).HasDefaultValue(false);
+            entity.Property(e => e.PriceRuleUsesStock).HasDefaultValue(false);
             entity.Property(e => e.CompareAtPrice).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.CompareAtPriceUsd).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.CreatedAt).HasColumnType("datetime");
@@ -4435,6 +4497,9 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.PurchaseCost).HasColumnType("decimal(18, 4)").HasDefaultValue(0m);
             entity.Property(e => e.MarginAmount).HasColumnType("decimal(18, 4)").HasDefaultValue(0m);
             entity.Property(e => e.MarginPercent).HasColumnType("decimal(18, 4)").HasDefaultValue(0m);
+            entity.Property(e => e.UnruledReferencePrice).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.PriceRuleManaged).HasDefaultValue(false);
+            entity.Property(e => e.PriceRuleUsesStock).HasDefaultValue(false);
             entity.Property(e => e.ItemCondition).HasDefaultValue((byte)1);
             entity.Property(e => e.HealthGrade).HasDefaultValue((byte)0);
 
