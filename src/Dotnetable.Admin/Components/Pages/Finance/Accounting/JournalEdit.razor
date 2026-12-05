@@ -1,0 +1,253 @@
+@page "/finance/journals/new"
+@page "/finance/journals/{JournalId:int}/edit"
+@attribute [Authorize(Policy = RoleKeys.AccountingPost)]
+@inject IJournalService Journals
+@inject IChartOfAccountService Coa
+@inject ICurrencyService Currencies
+@inject IWebsiteService WebsiteService
+@inject AuthenticationStateProvider AuthState
+@inject ISnackbar Snackbar
+@inject IPageLocalizer L
+@inject NavigationManager Nav
+
+<DNPageTitle Title=@L["accounting.journal_new", "Journal entry"] />
+
+<MudText Typo="Typo.h5" Class="fw-bold mb-1">@L["accounting.journal_new", "Journal entry"]</MudText>
+<MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+    @L["accounting.journal_new_hint", "A balanced day-book entry. Leave the sealed book off and it stays out of the tax export. Turn it on and the posted entry is part of the books you file. After posting, change it only by reversing."]
+</MudText>
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" />
+}
+else
+{
+    <MudPaper Elevation="0" Class="app-card rounded-lg pa-4 mb-3">
+        <MudGrid Spacing="2">
+            <MudItem xs="12" md="3">
+                <MudDatePicker Date="_date" DateChanged="OnDate" Label="@L["date", "Date"]" Variant="Variant.Outlined" />
+            </MudItem>
+            <MudItem xs="12" md="2">
+                <MudSelect T="string" @bind-Value="_currency" Label="@L["currency", "Currency"]" Variant="Variant.Outlined">
+                    @foreach (var c in _currencies)
+                    {
+                        <MudSelectItem T="string" Value="@c.CurrencyCode">@c.CurrencyCode</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" md="7" Class="d-flex align-center">
+                <MudSwitch T="bool" @bind-Value="_reportToTax" Color="Color.Primary"
+                           Label="@L["accounting.sealed_book", "Sealed book — include in the tax export"]" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField @bind-Value="_description" Label="@L["description", "Description"]" Variant="Variant.Outlined"
+                              HelperText="@(_reportToTax ? L["accounting.sealed_help", "This entry will be in the tax trial balance, tax profit and loss, and the journal Excel."] : L["accounting.internal_help", "Management books only. Profit and loss includes it until you turn on Tax-reportable only."])" />
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    <MudPaper Elevation="0" Class="app-card rounded-lg pa-4">
+        <MudSimpleTable Dense="true" Hover="true">
+            <thead>
+                <tr>
+                    <th>@L["account", "Account"]</th>
+                    <th class="text-end">@L["debit", "Debit"]</th>
+                    <th class="text-end">@L["credit", "Credit"]</th>
+                    <th>@L["description", "Description"]</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var line in _lines)
+                {
+                    <tr>
+                        <td style="min-width:220px">
+                            <MudSelect T="int" @bind-Value="line.AccountId" Variant="Variant.Outlined" Margin="Margin.Dense" Placeholder="@L["account", "Account"]">
+                                @foreach (var a in _accounts)
+                                {
+                                    <MudSelectItem T="int" Value="@a.ChartOfAccountID">@a.Code @a.Name</MudSelectItem>
+                                }
+                            </MudSelect>
+                        </td>
+                        <td style="min-width:120px">
+                            <MudNumericField T="decimal" Value="line.Debit" ValueChanged="@(v => SetDebit(line, v))" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" />
+                        </td>
+                        <td style="min-width:120px">
+                            <MudNumericField T="decimal" Value="line.Credit" ValueChanged="@(v => SetCredit(line, v))" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" />
+                        </td>
+                        <td>
+                            <MudTextField @bind-Value="line.Note" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                        </td>
+                        <td>
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => _lines.Remove(line))" Disabled="_lines.Count <= 2" />
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mt-2 flex-wrap">
+            <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Add" OnClick="AddLine">@L["accounting.add_line", "Add line"]</MudButton>
+            <MudText Color="@(Balanced ? Color.Success : Color.Error)">
+                @L["debit", "Debit"] @_lines.Sum(l => l.Debit).ToString("0.####")
+                · @L["credit", "Credit"] @_lines.Sum(l => l.Credit).ToString("0.####")
+                @if (!Balanced)
+                {
+                    <span> · @L["accounting.out_of_balance", "Out of balance"] @Difference.ToString("0.####")</span>
+                }
+            </MudText>
+        </MudStack>
+        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mt-4 flex-wrap">
+            <MudLink Href="/finance/coa">@L["accounting.open_coa", "Add an account such as rent or salary"]</MudLink>
+            <MudStack Row="true" Spacing="2">
+                <MudButton Variant="Variant.Outlined" Disabled="_busy || !Balanced" OnClick="@(() => SaveAsync(post: false))">@L["accounting.save_draft", "Save draft"]</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy || !Balanced" OnClick="@(() => SaveAsync(post: true))">@L["accounting.post", "Post"]</MudButton>
+                <MudButton Variant="Variant.Text" OnClick="@(() => Nav.NavigateTo("/finance/journals"))">@L["cancel", "Cancel"]</MudButton>
+            </MudStack>
+        </MudStack>
+    </MudPaper>
+}
+
+@code {
+    [Parameter] public int JournalId { get; set; }
+
+    private bool _loading = true;
+    private bool _busy;
+    private bool _reportToTax;
+    private int _websiteId;
+    private int? _memberId;
+    private DateTime? _date = DateTime.Today;
+    private string _currency = "";
+    private string? _description;
+    private List<ChartOfAccount> _accounts = new();
+    private List<Currency> _currencies = new();
+    private readonly List<Line> _lines = [new(), new()];
+
+    private decimal Difference => _lines.Sum(l => l.Debit) - _lines.Sum(l => l.Credit);
+    private bool Balanced => _lines.Sum(l => l.Debit) > 0 && Difference == 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await L.EnsureLoadedAsync();
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        var isMaster = user.HasClaim(AdminClaimTypes.Master, "true");
+        int.TryParse(user.FindFirst(AdminClaimTypes.WebsiteId)?.Value, out _websiteId);
+        if (int.TryParse(user.FindFirst(AdminClaimTypes.MemberId)?.Value, out var mid)) _memberId = mid;
+        _currencies = await Currencies.GetAllAsync();
+
+        if (JournalId > 0)
+        {
+            var existing = await Journals.GetByIdAsync(JournalId);
+            if (existing is null || existing.IsPosted || existing.SourceType is not (null or "Manual") || existing.SourceKey is not null)
+            {
+                Nav.NavigateTo(existing is null ? "/finance/journals" : $"/finance/journals/{JournalId}");
+                return;
+            }
+            _websiteId = existing.WebsiteID;
+            _date = existing.EntryDate.ToDateTime(TimeOnly.MinValue);
+            _currency = existing.CurrencyCode;
+            _description = existing.Description;
+            _reportToTax = existing.ReportToTax;
+            _lines.Clear();
+            foreach (var line in existing.Lines)
+                _lines.Add(new Line { AccountId = line.ChartOfAccountID, Debit = line.Debit, Credit = line.Credit, Note = line.Description });
+            if (_lines.Count < 2) _lines.Add(new Line());
+        }
+        else
+        {
+            var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Nav.Uri).Query);
+            if (isMaster && query.TryGetValue("websiteId", out var raw) && int.TryParse(raw, out var parsed))
+                _websiteId = parsed;
+            var site = _websiteId > 0 ? await WebsiteService.GetByIdAsync(_websiteId) : null;
+            _currency = site?.DefaultCurrencyCode ?? _currencies.FirstOrDefault()?.CurrencyCode ?? "";
+        }
+
+        if (_websiteId > 0)
+        {
+            await Coa.EnsureSeededAsync(_websiteId);
+            _accounts = (await Coa.GetFlatAsync(_websiteId)).Where(a => a.IsActive).OrderBy(a => a.Code).ToList();
+        }
+        _loading = false;
+    }
+
+    private void OnDate(DateTime? value) => _date = value;
+
+    private void AddLine() => _lines.Add(new Line());
+
+    private void SetDebit(Line line, decimal value)
+    {
+        line.Debit = value;
+        if (value > 0) line.Credit = 0;
+    }
+
+    private void SetCredit(Line line, decimal value)
+    {
+        line.Credit = value;
+        if (value > 0) line.Debit = 0;
+    }
+
+    private async Task SaveAsync(bool post)
+    {
+        if (_websiteId <= 0 || _date is null) return;
+        if (!Balanced)
+        {
+            Snackbar.Add(L["accounting.out_of_balance", "Debit and credit must match."], Severity.Warning);
+            return;
+        }
+        _busy = true;
+        var lines = _lines.Where(l => l.AccountId > 0 && (l.Debit > 0 || l.Credit > 0))
+            .Select(l => new JournalLineDto
+            {
+                ChartOfAccountID = l.AccountId,
+                Debit = l.Debit,
+                Credit = l.Credit,
+                Description = l.Note,
+            }).ToList();
+        int id = JournalId;
+        if (JournalId > 0)
+        {
+            var updated = await Journals.UpdateDraftAsync(JournalId, DateOnly.FromDateTime(_date.Value), _description, _currency, _reportToTax, lines);
+            if (!updated.Success)
+            {
+                _busy = false;
+                Snackbar.Add(updated.Error ?? L["save_failed", "Failed"], Severity.Error);
+                return;
+            }
+        }
+        else
+        {
+            var created = await Journals.CreateDraftAsync(
+                _websiteId, DateOnly.FromDateTime(_date.Value), _description, _currency, _reportToTax, lines, _memberId, "Manual");
+            if (!created.Success || created.Entry is null)
+            {
+                _busy = false;
+                Snackbar.Add(created.Error ?? L["save_failed", "Failed"], Severity.Error);
+                return;
+            }
+            id = created.Entry.JournalEntryID;
+        }
+
+        if (post)
+        {
+            var posted = await Journals.PostAsync(id, _memberId);
+            _busy = false;
+            if (!posted.Success)
+            {
+                Snackbar.Add(posted.Error ?? L["save_failed", "Failed"], Severity.Error);
+                Nav.NavigateTo($"/finance/journals/{id}");
+                return;
+            }
+        }
+        _busy = false;
+        Snackbar.Add(L["saved", "Saved."], Severity.Success);
+        Nav.NavigateTo($"/finance/journals/{id}");
+    }
+
+    private sealed class Line
+    {
+        public int AccountId { get; set; }
+        public decimal Debit { get; set; }
+        public decimal Credit { get; set; }
+        public string? Note { get; set; }
+    }
+}

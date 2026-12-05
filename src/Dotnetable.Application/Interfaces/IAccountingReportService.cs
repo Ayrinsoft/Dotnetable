@@ -26,6 +26,8 @@ public interface IAccountingReportService
 
     Task<byte[]> ExportTrialBalanceExcelAsync(int websiteId, DateOnly from, DateOnly to, bool taxOnly = false, CancellationToken ct = default);
     Task<byte[]> ExportProfitAndLossExcelAsync(int websiteId, DateOnly from, DateOnly to, bool taxOnly = false, CancellationToken ct = default);
-    Task<byte[]> ExportJournalsExcelAsync(int websiteId, DateOnly from, DateOnly to, bool taxOnly = false, CancellationToken ct = default);
+    /// <param name="reportToTax">When set, only that book. Null with <paramref name="taxOnly"/> false exports every posted journal.</param>
+    Task<byte[]> ExportJournalsExcelAsync(
+        int websiteId, DateOnly from, DateOnly to, bool taxOnly = false, bool? reportToTax = null, CancellationToken ct = default);
 }
 

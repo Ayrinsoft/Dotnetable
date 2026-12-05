@@ -2795,6 +2795,50 @@ window.DOCS_ADMIN = {
           related: ["settlements", "bank-accounts", "tax-periods"],
         },
         {
+          id: "journals",
+          title: { en: "Journals", fa: "دفتر روزنامه" },
+          adminPath: "/finance/journals",
+          summary: {
+            en: "Manual day-book entries. Internal entries stay out of the tax file. Sealed-book entries are the posted rows you export for the tax office.",
+            fa: "ثبت دستی دفتر روزنامه. سند داخلی در خروجی مالیات نمی‌آید. سند دفتر پلمپ همان ردیف‌های ثبت‌شده‌ای است که برای اداره مالیات خروجی می‌گیرید.",
+          },
+          purpose: {
+            en: "Record income and expenses by hand without a second accounting system. Orders, payroll, and contracts still post their own journals. A posted row is changed only by reversal.",
+            fa: "درآمد و هزینه را دستی ثبت کنید و به نرم‌افزار حسابداری دوم نیاز نباشد. سفارش، حقوق و قرارداد همچنان سند خودشان را می‌سازند. سند ثبت‌شده فقط با برگشت عوض می‌شود.",
+          },
+          howTo: [
+            {
+              en: "Finance → Journals → Journal entry. Debit and credit must match. Leave Sealed book off for an internal entry. Turn it on when the posted entry belongs in the tax export. The date must fall in an open fiscal period. Save draft, or Post.",
+              fa: "مالی → دفتر روزنامه → ثبت سند. جمع بدهکار و بستانکار باید برابر باشد. برای سند داخلی، دفتر پلمپ را خاموش بگذارید. وقتی سند باید در خروجی مالیات باشد آن را روشن کنید. تاریخ باید داخل یک دوره مالی باز باشد. پیش‌نویس ذخیره کنید یا ثبت قطعی بزنید.",
+            },
+            {
+              en: "Filter the list by All, Sealed book, or Internal. Excel downloads posted lines for that book. Drafts stay off the file. On a draft you typed by hand, open it and Edit. System journals cannot be edited.",
+              fa: "فهرست را روی همه، دفتر پلمپ، یا داخلی فیلتر کنید. اکسل فقط سطرهای ثبت‌شده همان دفتر را می‌دهد. پیش‌نویس داخل فایل نیست. پیش‌نویسی که خودتان زده‌اید را باز کنید و ویرایش کنید. سند سیستمی قابل ویرایش نیست.",
+            },
+            {
+              en: "Profit and loss and the trial balance include internal entries until you turn on Sealed book only. Add a named account (rent, salary) under Chart of accounts before you pick it on a line.",
+              fa: "سود و زیان و تراز آزمایشی سند داخلی را هم می‌آورند تا وقتی «فقط دفتر پلمپ» را روشن کنید. قبل از انتخاب در سطر سند، حسابی مثل اجاره یا حقوق را در سرفصل حساب‌ها بسازید.",
+            },
+          ],
+          related: ["chart-of-accounts", "fiscal-periods", "contracts"],
+        },
+        {
+          id: "chart-of-accounts",
+          title: { en: "Chart of accounts", fa: "سرفصل حساب‌ها" },
+          adminPath: "/finance/coa",
+          summary: {
+            en: "Seeded accounts plus accounts you add (cash, income, expense). System accounts can be renamed or deactivated, not deleted.",
+            fa: "حساب‌های آماده به‌علاوه حسابی که خودتان می‌سازید (صندوق، درآمد، هزینه). حساب سیستمی را می‌توان تغییر نام داد یا غیرفعال کرد، نه حذف.",
+          },
+          howTo: [
+            {
+              en: "Finance → Chart of accounts. Enter a code up to 20 characters and a name, pick Asset, Liability, Equity, Income, or Expense, and Save. Click a row to rename it or turn it off. Use the account on a journal line.",
+              fa: "مالی → سرفصل حساب‌ها. کد تا ۲۰ نویسه و نام را بگذارید، نوع را دارایی، بدهی، سرمایه، درآمد یا هزینه انتخاب کنید و ذخیره کنید. روی ردیف بزنید تا نام عوض شود یا غیرفعال شود. بعد همان حساب را در سطر سند انتخاب کنید.",
+            },
+          ],
+          related: ["journals", "fiscal-periods"],
+        },
+        {
           id: "fiscal-periods",
           title: { en: "Fiscal periods", fa: "دوره‌های مالی / حسابرسی" },
           adminPath: "/finance/periods",
@@ -2812,7 +2856,7 @@ window.DOCS_ADMIN = {
               fa: "سند حسابداری فقط در دوره باز ثبت می‌شود. Show closed برای تاریخچه و Trial balance همان بازه.",
             },
           ],
-          related: ["tax-periods", "settlements"],
+          related: ["journals", "tax-periods", "settlements"],
         },
         {
           id: "tax-periods",

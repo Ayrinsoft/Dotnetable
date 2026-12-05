@@ -176,7 +176,8 @@ public class AccountingReportService : IAccountingReportService
         return _excel.Write("PnL", new[] { "Code", "Name", "Amount" }, list);
     }
 
-    public async Task<byte[]> ExportJournalsExcelAsync(int websiteId, DateOnly from, DateOnly to, bool taxOnly = false, CancellationToken ct = default)
+    public async Task<byte[]> ExportJournalsExcelAsync(
+        int websiteId, DateOnly from, DateOnly to, bool taxOnly = false, bool? reportToTax = null, CancellationToken ct = default)
     {
         await using var _context = await _contextFactory.CreateDbContextAsync(ct);
 
@@ -187,7 +188,8 @@ public class AccountingReportService : IAccountingReportService
                         && l.JournalEntry.IsPosted
                         && l.JournalEntry.EntryDate >= from
                         && l.JournalEntry.EntryDate <= to);
-        if (taxOnly) q = q.Where(l => l.JournalEntry.ReportToTax);
+        var book = reportToTax ?? (taxOnly ? true : (bool?)null);
+        if (book is bool flag) q = q.Where(l => l.JournalEntry.ReportToTax == flag);
         var lines = await q.OrderBy(l => l.JournalEntry.EntryDate).ThenBy(l => l.JournalEntryID).ToListAsync(ct);
         return _excel.Write("Journals",
             new[] { "Entry", "Date", "Account", "Debit", "Credit", "Description", "ReportToTax" },

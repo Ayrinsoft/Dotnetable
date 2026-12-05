@@ -4,6 +4,7 @@
 @inject IChartOfAccountService Coa
 @inject IWebsiteService WebsiteService
 @inject AuthenticationStateProvider AuthState
+@inject ISnackbar Snackbar
 @inject IPageLocalizer L
 
 <DNPageTitle Title=@L["accounting.coa", "Chart of accounts"] />
@@ -11,7 +12,7 @@
 <MudStack Row="true" Justify="Justify.SpaceBetween" Class="mb-4 flex-wrap gap-2">
     <MudStack Spacing="0">
         <MudText Typo="Typo.h5" Class="fw-bold">@L["accounting.coa", "Chart of accounts"]</MudText>
-        <MudText Typo="Typo.body2" Color="Color.Secondary">@L["accounting.coa_hint", "Standard accounts are seeded per website. System accounts can be renamed but not deleted."]</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">@L["accounting.coa_hint", "Seeded accounts stay on the books. Add your own income and expense accounts, then use them on a journal entry."]</MudText>
     </MudStack>
     @if (_isMaster)
     {
@@ -25,6 +26,40 @@
 }
 else
 {
+    @if (_canPost)
+    {
+        <MudPaper Elevation="0" Class="app-card rounded-lg pa-4 mb-3">
+            <MudText Typo="Typo.subtitle1" Class="mb-2">@(_editId == 0 ? L["accounting.coa_add", "New account"] : L["accounting.coa_edit", "Edit account"])</MudText>
+            <MudGrid Spacing="2">
+                <MudItem xs="12" sm="4" md="2">
+                    <MudTextField @bind-Value="_code" Label="@L["code", "Code"]" Variant="Variant.Outlined" MaxLength="20" Disabled="_system"
+                                  HelperText="@L["accounting.coa_code_help", "Up to 20 characters. 6100 for rent, 6200 for salary."]" />
+                </MudItem>
+                <MudItem xs="12" sm="8" md="4">
+                    <MudTextField @bind-Value="_name" Label="@L["name", "Name"]" Variant="Variant.Outlined" MaxLength="200" />
+                </MudItem>
+                <MudItem xs="12" sm="6" md="3">
+                    <MudSelect T="byte" @bind-Value="_type" Label="@L["type", "Type"]" Variant="Variant.Outlined" Disabled="_system">
+                        <MudSelectItem T="byte" Value="@((byte)GlAccountType.Asset)">@L["accounting.type.asset", "Asset"]</MudSelectItem>
+                        <MudSelectItem T="byte" Value="@((byte)GlAccountType.Liability)">@L["accounting.type.liability", "Liability"]</MudSelectItem>
+                        <MudSelectItem T="byte" Value="@((byte)GlAccountType.Equity)">@L["accounting.type.equity", "Equity"]</MudSelectItem>
+                        <MudSelectItem T="byte" Value="@((byte)GlAccountType.Income)">@L["accounting.type.income", "Income"]</MudSelectItem>
+                        <MudSelectItem T="byte" Value="@((byte)GlAccountType.Expense)">@L["accounting.type.expense", "Expense"]</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="3" Class="d-flex align-center">
+                    <MudSwitch T="bool" @bind-Value="_active" Color="Color.Primary" Label="@L["active", "Active"]" />
+                </MudItem>
+            </MudGrid>
+            <MudStack Row="true" Spacing="2" Class="mt-2">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="SaveAccountAsync">@L["save", "Save"]</MudButton>
+                @if (_editId != 0)
+                {
+                    <MudButton Variant="Variant.Text" OnClick="ClearForm">@L["cancel", "Cancel"]</MudButton>
+                }
+            </MudStack>
+        </MudPaper>
+    }
     <MudPaper Elevation="0" Class="app-card rounded-lg pa-4">
         <MudSimpleTable Dense="true" Hover="true" Elevation="0">
             <thead>
@@ -38,7 +73,7 @@ else
             <tbody>
                 @foreach (var a in _flat)
                 {
-                    <tr>
+                    <tr style="@(_canPost ? "cursor:pointer" : null)" @onclick="@(() => BeginEdit(a))">
                         <td><code>@a.Code</code> @(a.IsSystem ? "*" : "")</td>
                         <td>@a.Name</td>
                         <td>@TypeLabel(a.AccountType)</td>
@@ -47,13 +82,15 @@ else
                 }
             </tbody>
         </MudSimpleTable>
-        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">* @L["accounting.system_account", "System account"]</MudText>
+        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">* @L["accounting.system_account", "System account — rename or deactivate only"]</MudText>
     </MudPaper>
 }
 
 @code {
-    private bool _loading = true, _isMaster;
-    private int _websiteId;
+    private bool _loading = true, _isMaster, _canPost, _busy, _active = true, _system;
+    private int _websiteId, _editId, _sort;
+    private byte _type = (byte)GlAccountType.Expense;
+    private string _code = "", _name = "";
     private List<Website> _websites = new();
     private List<ChartOfAccount> _flat = new();
 
@@ -62,12 +99,80 @@ else
         await L.EnsureLoadedAsync();
         var user = (await AuthState.GetAuthenticationStateAsync()).User;
         _isMaster = user.HasClaim(AdminClaimTypes.Master, "true");
+        _canPost = AdminPolicies.Allows(user, RoleKeys.AccountingPost);
         int.TryParse(user.FindFirst(AdminClaimTypes.WebsiteId)?.Value, out _websiteId);
         if (_isMaster) _websites = (await WebsiteService.GetAllAsync()).ToList();
         await LoadAsync();
     }
 
-    private async Task OnWebsite(int id) { _websiteId = id; await LoadAsync(); }
+    private async Task OnWebsite(int id) { _websiteId = id; ClearForm(); await LoadAsync(); }
+
+    private void BeginEdit(ChartOfAccount account)
+    {
+        if (!_canPost) return;
+        _editId = account.ChartOfAccountID;
+        _code = account.Code;
+        _name = account.Name;
+        _type = account.AccountType;
+        _active = account.IsActive;
+        _system = account.IsSystem;
+        _sort = account.SortOrder;
+    }
+
+    private void ClearForm()
+    {
+        _editId = 0;
+        _code = "";
+        _name = "";
+        _type = (byte)GlAccountType.Expense;
+        _active = true;
+        _system = false;
+        _sort = 0;
+    }
+
+    private async Task SaveAccountAsync()
+    {
+        var code = _code.Trim();
+        var name = _name.Trim();
+        if (_websiteId <= 0 || code.Length is < 1 or > 20 || name.Length is < 1 or > 200)
+        {
+            Snackbar.Add(L["accounting.coa_invalid", "Enter a code (max 20) and a name (max 200)."], Severity.Warning);
+            return;
+        }
+        if (_flat.Any(a => a.ChartOfAccountID != _editId && string.Equals(a.Code, code, StringComparison.OrdinalIgnoreCase)))
+        {
+            Snackbar.Add(L["accounting.coa_duplicate", "That account code is already on this website."], Severity.Warning);
+            return;
+        }
+        _busy = true;
+        try
+        {
+            await Coa.UpsertAsync(new ChartOfAccount
+            {
+                ChartOfAccountID = _editId,
+                WebsiteID = _websiteId,
+                Code = code,
+                Name = name,
+                AccountType = _type,
+                IsActive = _active,
+                SortOrder = _editId == 0 ? NextSort() : _sort,
+            });
+        }
+        catch (Exception)
+        {
+            Snackbar.Add(L["accounting.coa_duplicate", "That account code is already on this website."], Severity.Error);
+            return;
+        }
+        finally
+        {
+            _busy = false;
+        }
+        ClearForm();
+        await LoadAsync();
+        Snackbar.Add(L["saved", "Saved."], Severity.Success);
+    }
+
+    private int NextSort() => _flat.Count == 0 ? 10 : _flat.Max(a => a.SortOrder) + 10;
 
     private async Task LoadAsync()
     {

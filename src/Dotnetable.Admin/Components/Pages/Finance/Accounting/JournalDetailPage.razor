@@ -25,6 +25,10 @@ else
         </MudStack>
         <MudStack Row="true" Spacing="1">
             <MudButton Variant="Variant.Text" OnClick="@(() => Nav.NavigateTo("/finance/journals"))">@L["back", "Back"]</MudButton>
+            @if (CanEditDraft)
+            {
+                <MudButton Variant="Variant.Outlined" Href="@($"/finance/journals/{_j.JournalEntryID}/edit")">@L["edit", "Edit"]</MudButton>
+            }
             @if (_canPost && _j.IsPosted && !_j.IsReversed)
             {
                 <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="ReverseAsync">@L["accounting.reverse", "Reverse"]</MudButton>
@@ -46,7 +50,7 @@ else
             <MudChip T="string" Size="Size.Small">@L["accounting.reversed", "Reversed"]</MudChip>
         }
         <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(_j.ReportToTax ? Color.Success : Color.Default)">
-            @(_j.ReportToTax ? L["orders.report_to_tax", "Report to tax"] : L["orders.no_tax", "Excluded from tax"])
+            @(_j.ReportToTax ? L["accounting.book.sealed", "Sealed book"] : L["accounting.book.internal", "Internal"])
         </MudChip>
     </MudPaper>
 
@@ -93,6 +97,8 @@ else
     [Parameter] public int JournalId { get; set; }
     private bool _loading = true, _canPost;
     private JournalEntryDto? _j;
+    private bool CanEditDraft => _canPost && _j is { IsPosted: false, SourceKey: null }
+        && _j.SourceType is null or "Manual";
     private int? _memberId;
 
     protected override async Task OnInitializedAsync()

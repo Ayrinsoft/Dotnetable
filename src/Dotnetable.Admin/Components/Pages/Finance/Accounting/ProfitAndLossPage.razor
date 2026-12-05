@@ -11,7 +11,7 @@
 <MudStack Row="true" Justify="Justify.SpaceBetween" Class="mb-4 flex-wrap gap-2">
     <MudStack Spacing="0">
         <MudText Typo="Typo.h5" Class="fw-bold">@L["accounting.pnl", "Profit & loss"]</MudText>
-        <MudText Typo="Typo.body2" Color="Color.Secondary">@L["accounting.pnl_hint", "From posted general-ledger journals. Use tax filter to exclude non-reportable books."]</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">@L["accounting.pnl_hint", "Posted journals. Internal entries are included until you turn on Sealed book only."]</MudText>
     </MudStack>
     @if (_isMaster)
     {
@@ -24,7 +24,7 @@
         <MudItem xs="12" sm="6" md="3"><MudDatePicker @bind-Date="_from" Label="@L["from", "From"]" Variant="Variant.Outlined" Dense="true" /></MudItem>
         <MudItem xs="12" sm="6" md="3"><MudDatePicker @bind-Date="_to" Label="@L["to", "To"]" Variant="Variant.Outlined" Dense="true" /></MudItem>
         <MudItem xs="12" md="3" Class="d-flex align-end">
-            <MudSwitch T="bool" @bind-Value="_taxOnly" Color="Color.Primary" Label="@L["accounting.tax_only", "Tax-reportable only"]" />
+            <MudSwitch T="bool" @bind-Value="_taxOnly" Color="Color.Primary" Label="@L["accounting.tax_only", "Sealed book only"]" />
         </MudItem>
         <MudItem xs="12" md="3">
             <div class="dn-filter-actions">
