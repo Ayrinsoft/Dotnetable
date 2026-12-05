@@ -115,10 +115,13 @@ public sealed record GatewayVerifyResult(
     string? CardMask = null,
     decimal? PaidAmount = null,
     string? Error = null,
-    bool AlreadyVerified = false)
+    bool AlreadyVerified = false,
+    decimal? GatewayFee = null,
+    bool GatewayFeeOnMerchant = true)
 {
-    public static GatewayVerifyResult Ok(string? reference, decimal? paidAmount = null, string? cardMask = null) =>
-        new(true, reference, cardMask, paidAmount);
+    public static GatewayVerifyResult Ok(string? reference, decimal? paidAmount = null, string? cardMask = null,
+        decimal? gatewayFee = null, bool gatewayFeeOnMerchant = true) =>
+        new(true, reference, cardMask, paidAmount, null, false, gatewayFee, gatewayFeeOnMerchant);
 
     public static GatewayVerifyResult Fail(string error) => new(false, Error: error);
 }

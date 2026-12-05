@@ -5263,6 +5263,16 @@ namespace Dotnetable.Migrations.Sqlite.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("TEXT");
 
+                    b.Property<decimal>("GatewayFee")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue(0m);
+
+                    b.Property<bool>("GatewayFeeOnMerchant")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("GatewayRefNumber")
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");

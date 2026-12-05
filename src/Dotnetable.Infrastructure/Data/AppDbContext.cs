@@ -2835,6 +2835,8 @@ public partial class AppDbContext : DbContext
 
             entity.Property(e => e.Amount).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.AmountUsd).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.GatewayFee).HasColumnType("decimal(18, 4)").HasDefaultValue(0m);
+            entity.Property(e => e.GatewayFeeOnMerchant).HasDefaultValue(true);
             entity.Property(e => e.CreatedAt).HasPrecision(0);
             entity.Property(e => e.CurrencyCode)
                 .HasMaxLength(3)

@@ -90,13 +90,16 @@ public sealed class ZarinpalGatewayProvider : PaymentGatewayProviderBase
         // 101 exists precisely so a repeated callback is not mistaken for a failure.
         if (code is "100" or "101")
         {
+            var (fee, onMerchant) = ZarinPalFee(element, callback.CurrencyCode);
             return new GatewayVerifyResult(
                 Paid: true,
                 ReferenceNumber: ReadJsonPath(element, "data.ref_id"),
                 CardMask: ReadJsonPath(element, "data.card_pan"),
                 PaidAmount: null,
                 Error: null,
-                AlreadyVerified: code == "101");
+                AlreadyVerified: code == "101",
+                GatewayFee: fee,
+                GatewayFeeOnMerchant: onMerchant);
         }
 
         return GatewayVerifyResult.Fail($"ZarinPal did not confirm the payment (code {code ?? "?"}).");
@@ -128,6 +131,17 @@ public sealed class ZarinpalGatewayProvider : PaymentGatewayProviderBase
         {
             return GatewayRefundResult.Fail($"ZarinPal could not reverse the payment: {ex.Message}");
         }
+    }
+
+    /// <summary>ZarinPal <c>data.fee</c> is Rial. <c>fee_type</c> Customer means the payer covered it.</summary>
+    private (decimal? Fee, bool OnMerchant) ZarinPalFee(JsonElement element, string? currencyCode)
+    {
+        var raw = ReadJsonPath(element, "data.fee");
+        if (!decimal.TryParse(raw, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var gatewayFee)
+            || gatewayFee <= 0)
+            return (null, true);
+        var onMerchant = !string.Equals(ReadJsonPath(element, "data.fee_type"), "Customer", StringComparison.OrdinalIgnoreCase);
+        return (FromGatewayAmount(gatewayFee, currencyCode), onMerchant);
     }
 
     /// <summary>Null when there is nothing to split. A string is an error. Otherwise the wage rows.</summary>

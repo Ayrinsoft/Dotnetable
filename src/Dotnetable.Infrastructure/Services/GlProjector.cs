@@ -90,6 +90,7 @@ public class GlProjector : IGlProjector
             .Where(r => r.TransactionType == FinancialTransactionTypes.ReturnShipping && r.Flow == FinancialFlow.Out)
             .Sum(r => r.Amount);
         var opEx = Acc("5600");
+        var gatewayFee = Sum(FinancialTransactionTypes.GatewayFee);
 
         if (payment > 0)
         {
@@ -154,6 +155,13 @@ public class GlProjector : IGlProjector
         {
             lines.Add(Dr(opEx, returnShip, "Return shipping"));
             lines.Add(Cr(cash, returnShip, "Cash out return shipping"));
+        }
+
+        // The customer paid the invoice in full. The gateway kept its fee, so cash is net of that cost.
+        if (gatewayFee > 0 && opEx > 0 && cash > 0)
+        {
+            lines.Add(Dr(opEx, gatewayFee, "Payment gateway fee"));
+            lines.Add(Cr(cash, gatewayFee, "Gateway fee withheld"));
         }
 
         var contractRevenue = Sum(FinancialTransactionTypes.AgencyContractRevenue);

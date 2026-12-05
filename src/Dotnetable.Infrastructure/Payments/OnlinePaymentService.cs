@@ -30,17 +30,20 @@ public sealed class OnlinePaymentService : IOnlinePaymentService
     private readonly IDbContextFactory<AppDbContext> _contextFactory;
     private readonly IPaymentGatewayProviderRegistry _registry;
     private readonly IOrderService _orders;
+    private readonly IFinancialLedgerService _ledger;
     private readonly ILogger<OnlinePaymentService> _logger;
 
     public OnlinePaymentService(
         IDbContextFactory<AppDbContext> contextFactory,
         IPaymentGatewayProviderRegistry registry,
         IOrderService orders,
+        IFinancialLedgerService ledger,
         ILogger<OnlinePaymentService> logger)
     {
         _contextFactory = contextFactory;
         _registry = registry;
         _orders = orders;
+        _ledger = ledger;
         _logger = logger;
     }
 
@@ -198,14 +201,22 @@ public sealed class OnlinePaymentService : IOnlinePaymentService
         payment.GatewayRefNumber = Truncate(result.ReferenceNumber, 100);
         payment.TrackingCode = Truncate(result.CardMask, 100);
         payment.PaidAt = DateTime.UtcNow;
+        ApplyGatewayFee(payment, result);
         await context.SaveChangesAsync(ct);
 
         if (payment.OrderID is int orderId)
         {
             // Runs through the normal transition so stock, settlement and notifications happen exactly
-            // as they do for a wallet or receipt payment.
+            // as they do for a wallet or receipt payment. The breakdown then picks up the stored fee.
             await _orders.TransitionStatusAsync(orderId, OrderStatus.Paid, memberId: null,
                 note: $"Paid online via {provider.DisplayName} (ref {result.ReferenceNumber}).", ct);
+            try { await _ledger.PostOrderPaidBreakdownAsync(orderId, payment.PaymentID, null, ct); }
+            catch (Exception ex) { _logger.LogWarning(ex, "Order ledger failed for payment {PaymentId}", payment.PaymentID); }
+        }
+        else
+        {
+            try { await _ledger.PostGatewayFeeAsync(payment.PaymentID, ct); }
+            catch (Exception ex) { _logger.LogWarning(ex, "Gateway fee ledger failed for payment {PaymentId}", payment.PaymentID); }
         }
 
         var quizAttempt = await context.QuizAttempts.FirstOrDefaultAsync(a => a.PaymentID == payment.PaymentID, ct);
@@ -255,7 +266,14 @@ public sealed class OnlinePaymentService : IOnlinePaymentService
             return GatewayVerifyResult.Fail("The amount confirmed by the gateway does not match this request.");
 
         MarkQuizAttemptPaid(attempt, result.ReferenceNumber);
+        if (attempt.Payment is not null)
+            ApplyGatewayFee(attempt.Payment, result);
         await context.SaveChangesAsync(ct);
+        if (attempt.Payment is { PaymentID: > 0, OrderID: null })
+        {
+            try { await _ledger.PostGatewayFeeAsync(attempt.Payment.PaymentID, ct); }
+            catch (Exception ex) { _logger.LogWarning(ex, "Gateway fee ledger failed for payment {PaymentId}", attempt.Payment.PaymentID); }
+        }
         return result;
     }
 
@@ -301,6 +319,13 @@ public sealed class OnlinePaymentService : IOnlinePaymentService
         SortOrder = row.SortOrder,
         IsConfigured = true,
     };
+
+    private static void ApplyGatewayFee(Payment payment, GatewayVerifyResult result)
+    {
+        if (result.GatewayFee is not decimal fee || fee <= 0 || fee > payment.Amount) return;
+        payment.GatewayFee = decimal.Round(fee, 4, MidpointRounding.AwayFromZero);
+        payment.GatewayFeeOnMerchant = result.GatewayFeeOnMerchant;
+    }
 
     private static string? Truncate(string? value, int max) =>
         string.IsNullOrEmpty(value) ? null : (value.Length <= max ? value : value[..max]);

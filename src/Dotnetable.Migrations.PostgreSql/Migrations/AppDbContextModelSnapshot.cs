@@ -5462,6 +5462,16 @@ namespace Dotnetable.Migrations.PostgreSql.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
+                    b.Property<decimal>("GatewayFee")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(18, 4)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<bool>("GatewayFeeOnMerchant")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("GatewayRefNumber")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");

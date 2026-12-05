@@ -81,10 +81,18 @@ public sealed class DigiPayGatewayProvider : PaymentGatewayProviderBase
         if (status != "0")
             return GatewayVerifyResult.Fail($"DigiPay did not confirm the payment (status {status ?? "?"}).");
 
+        decimal? fee = null;
+        if (json is JsonElement feeElement)
+        {
+            var feeRaw = ReadJsonPath(feeElement, "fee") ?? ReadJsonPath(feeElement, "data.fee");
+            if (decimal.TryParse(feeRaw, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var digiFee) && digiFee > 0)
+                fee = FromGatewayAmount(digiFee, callback.CurrencyCode);
+        }
         return GatewayVerifyResult.Ok(
             json is JsonElement r ? ReadJsonPath(r, "rrn") ?? tracking : tracking,
             null,
-            json is JsonElement c ? ReadJsonPath(c, "maskedPan") : null);
+            json is JsonElement c ? ReadJsonPath(c, "maskedPan") : null,
+            fee);
     }
 
     public override async Task<GatewayRefundResult> RefundAsync(PaymentGatewayContext ctx,

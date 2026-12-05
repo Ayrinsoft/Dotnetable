@@ -11,6 +11,8 @@
     [CurrencyCode]              CHAR (3)        NOT NULL,
     [ExchangeRateToUsd]         DECIMAL (18, 6) NOT NULL,
     [AmountUsd]                 DECIMAL (18, 4) NOT NULL,
+    [GatewayFee]                DECIMAL (18, 4) CONSTRAINT [DF_Payments_GatewayFee] DEFAULT ((0)) NOT NULL,
+    [GatewayFeeOnMerchant]      BIT             CONSTRAINT [DF_Payments_GatewayFeeOnMerchant] DEFAULT ((1)) NOT NULL,
     [Status]                    TINYINT         NOT NULL,
     [GatewayRefNumber]          NVARCHAR (100)  NULL,
     [GatewayAuthority]          NVARCHAR (256)  NULL,

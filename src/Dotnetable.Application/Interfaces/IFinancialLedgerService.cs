@@ -29,6 +29,12 @@ public interface IFinancialLedgerService
     /// </summary>
     Task PostOrderPaidBreakdownAsync(int orderId, int? paymentId, int? memberId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Posts the merchant-borne gateway fee stored on a payment that is not part of an order breakdown.
+    /// Order payments pick the fee up inside <see cref="PostOrderPaidBreakdownAsync"/>. Idempotent per payment.
+    /// </summary>
+    Task PostGatewayFeeAsync(int paymentId, CancellationToken ct = default);
+
     /// <summary>Customer refund cash movement (component reverse is optional).</summary>
     Task PostCustomerRefundAsync(int orderId, int paymentId, decimal amount, string? note, int? memberId, CancellationToken ct = default);
 

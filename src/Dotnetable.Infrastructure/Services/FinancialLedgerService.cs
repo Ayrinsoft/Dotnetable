@@ -115,6 +115,7 @@ public class FinancialLedgerService : IFinancialLedgerService
             VendorSettlementTotal = Sum(FinancialTransactionTypes.VendorSettlement, FinancialFlow.Out)
                                     + Sum(FinancialTransactionTypes.VendorSettlement, FinancialFlow.Component),
             ReturnShippingTotal = Sum(FinancialTransactionTypes.ReturnShipping, FinancialFlow.Out),
+            GatewayFeeTotal = Sum(FinancialTransactionTypes.GatewayFee, FinancialFlow.Out),
             ReturnSiteImpactTotal = current
                 .Where(e => e.TransactionType == FinancialTransactionTypes.ReturnSiteImpact)
                 .Sum(e => e.Flow == FinancialFlow.Out ? -e.Amount : e.Amount),
@@ -215,7 +216,8 @@ public class FinancialLedgerService : IFinancialLedgerService
                             || e.TransactionType == FinancialTransactionTypes.OrderMarkup
                             || e.TransactionType == FinancialTransactionTypes.OrderLineRevenue
                             || e.TransactionType == FinancialTransactionTypes.OrderLineCost
-                            || e.TransactionType == FinancialTransactionTypes.OrderLineProfit))
+                            || e.TransactionType == FinancialTransactionTypes.OrderLineProfit
+                            || e.TransactionType == FinancialTransactionTypes.GatewayFee))
             .ToListAsync(ct);
 
         // If we already have a matching payment posting for this payment id, skip re-post of payment only.
@@ -257,6 +259,23 @@ public class FinancialLedgerService : IFinancialLedgerService
             payAmount, payUsd,
             $"Payment for order {order.OrderNumber}",
             "Customer receipt", reportTax, vendorVisible: false, paymentId, null, null, memberId, nowLocal);
+
+        var feePayments = await _context.Payments.AsNoTracking()
+            .Where(p => p.OrderID == orderId
+                        && p.Status == (byte)PaymentStatus.Paid
+                        && p.GatewayFee > 0
+                        && p.GatewayFeeOnMerchant)
+            .ToListAsync(ct);
+        foreach (var feePayment in feePayments)
+        {
+            var feeUsd = feePayment.Amount > 0
+                ? Math.Round(feePayment.GatewayFee * (feePayment.AmountUsd / feePayment.Amount), 4)
+                : feePayment.GatewayFee;
+            AddEntry(_context, order, groupId, FinancialTransactionTypes.GatewayFee, FinancialFlow.Out,
+                feePayment.GatewayFee, feeUsd,
+                $"Gateway fee for order {order.OrderNumber}",
+                "Withheld by the payment gateway", reportTax, false, feePayment.PaymentID, null, null, memberId, nowLocal);
+        }
 
         // Components (memo)
         if (order.ShippingTotal > 0)
@@ -320,6 +339,39 @@ public class FinancialLedgerService : IFinancialLedgerService
         await _context.SaveChangesAsync(ct);
         try { await _gl.ProjectEventGroupAsync(order.WebsiteID, groupId, ct); }
         catch { /* never break commercial flows */ }
+    }
+
+    public async Task PostGatewayFeeAsync(int paymentId, CancellationToken ct = default)
+    {
+        await using var _lease = await DbLease.OpenAsync(_contextFactory, ct);
+        var _context = _lease.Context;
+
+        var payment = await _context.Payments.AsNoTracking().FirstOrDefaultAsync(p => p.PaymentID == paymentId, ct);
+        if (payment is null || payment.GatewayFee <= 0 || !payment.GatewayFeeOnMerchant) return;
+        if (payment.OrderID is not null) return;
+
+        var already = await _context.FinancialLedgerEntries.AnyAsync(
+            e => e.PaymentID == paymentId && e.IsCurrent && e.TransactionType == FinancialTransactionTypes.GatewayFee, ct);
+        if (already) return;
+
+        var usd = payment.Amount > 0
+            ? Math.Round(payment.GatewayFee * (payment.AmountUsd / payment.Amount), 4)
+            : payment.GatewayFee;
+        await PostAsync(new PostFinancialEntryRequest
+        {
+            WebsiteId = payment.WebsiteID,
+            TransactionType = FinancialTransactionTypes.GatewayFee,
+            Flow = FinancialFlow.Out,
+            Amount = payment.GatewayFee,
+            AmountUsd = usd,
+            CurrencyCode = payment.CurrencyCode,
+            Title = "Payment gateway fee",
+            Description = "Withheld by the payment gateway",
+            ReportToTax = true,
+            VendorVisible = false,
+            PaymentId = paymentId,
+            WebsiteClientId = payment.WebsiteClientID,
+        }, ct);
     }
 
     public async Task PostCustomerRefundAsync(int orderId, int paymentId, decimal amount, string? note, int? memberId, CancellationToken ct = default)

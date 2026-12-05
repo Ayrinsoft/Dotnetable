@@ -70,6 +70,7 @@ public class OrderWarehouseAndGlProjectorTests : IDisposable
                 Add("5100", "COGS", GlAccountType.Expense);
                 Add("5400", "Refunds", GlAccountType.Expense);
                 Add("5500", "Vendor exp", GlAccountType.Expense);
+                Add("5600", "Operating expenses", GlAccountType.Expense);
                 await _context.SaveChangesAsync(ct);
             });
 
@@ -363,6 +364,48 @@ public class OrderWarehouseAndGlProjectorTests : IDisposable
         var cogsAcc = await _context.ChartOfAccounts.SingleAsync(a => a.WebsiteID == 1 && a.Code == "5100");
         _lastJournalLines.Any(l => l.ChartOfAccountID == cogsAcc.ChartOfAccountID && l.Debit > 0)
             .Should().BeFalse("analytical OrderLineCost must not drive GL COGS at payment");
+    }
+
+    [Fact]
+    public async Task GlProjector_GatewayFee_IsAnExpenseAndReducesCash()
+    {
+        CreatePaidOrder(410);
+        var group = Guid.NewGuid();
+        void Row(string type, byte flow, decimal amount, string title) =>
+            _context.FinancialLedgerEntries.Add(new FinancialLedgerEntry
+            {
+                WebsiteID = 1,
+                TransactionType = type,
+                Flow = flow,
+                Amount = amount,
+                AmountUsd = amount,
+                CurrencyCode = "USD",
+                OccurredDate = DateOnly.FromDateTime(DateTime.Today),
+                OccurredTime = TimeOnly.FromDateTime(DateTime.Now),
+                OccurredAtUtc = DateTime.UtcNow,
+                Title = title,
+                ReportToTax = true,
+                EventGroupId = group,
+                IsCurrent = true,
+                Version = 1,
+                OrderID = 410,
+                CreatedAt = DateTime.UtcNow,
+            });
+
+        Row(FinancialTransactionTypes.CustomerPayment, FinancialFlow.In, 100, "Pay");
+        Row(FinancialTransactionTypes.OrderLineRevenue, FinancialFlow.Component, 100, "Sales");
+        Row(FinancialTransactionTypes.GatewayFee, FinancialFlow.Out, 2, "Gateway fee");
+        await _context.SaveChangesAsync();
+
+        await _projector.ProjectEventGroupAsync(1, group);
+
+        var cash = await _context.ChartOfAccounts.SingleAsync(a => a.WebsiteID == 1 && a.Code == "1100");
+        var expense = await _context.ChartOfAccounts.SingleAsync(a => a.WebsiteID == 1 && a.Code == "5600");
+        var sales = await _context.ChartOfAccounts.SingleAsync(a => a.WebsiteID == 1 && a.Code == "4100");
+        _lastJournalLines.Single(l => l.ChartOfAccountID == cash.ChartOfAccountID).Debit.Should().Be(98);
+        _lastJournalLines.Single(l => l.ChartOfAccountID == expense.ChartOfAccountID).Debit.Should().Be(2);
+        _lastJournalLines.Single(l => l.ChartOfAccountID == sales.ChartOfAccountID).Credit.Should().Be(100);
+        _lastJournalLines.Sum(l => l.Debit).Should().Be(_lastJournalLines.Sum(l => l.Credit));
     }
 
     [Fact]

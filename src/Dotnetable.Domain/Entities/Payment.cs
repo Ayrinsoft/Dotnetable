@@ -29,6 +29,12 @@ public partial class Payment
 
     public decimal AmountUsd { get; set; }
 
+    /// <summary>Fee the gateway kept on this payment, in <see cref="CurrencyCode"/>. Zero when the gateway did not report one.</summary>
+    public decimal GatewayFee { get; set; }
+
+    /// <summary>False when the customer paid the fee on top and it is not a cost of this sale.</summary>
+    public bool GatewayFeeOnMerchant { get; set; } = true;
+
     public byte Status { get; set; }
 
     public string? GatewayRefNumber { get; set; }

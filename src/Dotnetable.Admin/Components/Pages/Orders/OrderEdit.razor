@@ -109,6 +109,7 @@ else
                         <MudItem xs="6" sm="4"><MudText Typo="Typo.caption">@L["orders.markup", "Markup"]</MudText><MudText>@MoneyFormat.Group(_fin.MarkupTotal, _fin.CurrencyCode)</MudText></MudItem>
                         <MudItem xs="6" sm="4"><MudText Typo="Typo.caption">@L["ledger.product_revenue", "Product revenue"]</MudText><MudText>@MoneyFormat.Group(_fin.ProductRevenueTotal, _fin.CurrencyCode)</MudText></MudItem>
                         <MudItem xs="6" sm="4"><MudText Typo="Typo.caption">@L["ledger.product_cost", "Product cost / settle"]</MudText><MudText>@MoneyFormat.Group(_fin.ProductCostTotal, _fin.CurrencyCode)</MudText></MudItem>
+                        <MudItem xs="6" sm="4"><MudText Typo="Typo.caption">@L["ledger.gateway_fee", "Gateway fee"]</MudText><MudText>@MoneyFormat.Group(_fin.GatewayFeeTotal, _fin.CurrencyCode)</MudText></MudItem>
                         <MudItem xs="6" sm="4"><MudText Typo="Typo.caption">@L["ledger.product_profit", "Product profit"]</MudText><MudText>@MoneyFormat.Group(_fin.ProductProfitTotal, _fin.CurrencyCode)</MudText></MudItem>
                         <MudItem xs="6" sm="4"><MudText Typo="Typo.caption">@L["ledger.vendor_settled", "Vendor settlements"]</MudText><MudText>@MoneyFormat.Group(_fin.VendorSettlementTotal, _fin.CurrencyCode)</MudText></MudItem>
                         <MudItem xs="6" sm="4"><MudText Typo="Typo.caption">@L["returns.site_shipping", "Return shipping (site)"]</MudText><MudText>@MoneyFormat.Group(_fin.ReturnShippingTotal, _fin.CurrencyCode)</MudText></MudItem>

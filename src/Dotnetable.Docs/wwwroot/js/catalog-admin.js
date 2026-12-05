@@ -2440,6 +2440,10 @@ window.DOCS_ADMIN = {
               fa: "یک سفارش را برای اقلام (کاتالوگ / دریافتی / روکشی)، آدرس ارسال، جمع‌ها، پرداخت‌ها، کانال، پرچم مالیات و تاریخچه باز کنید. روی عنوان خط کاتالوگ کلیک کنید تا **پیش‌نمایش محصول** باز شود (حتی unpublished؛ `?variantId=` واریانت سفارش را مشخص می‌کند).",
             },
             {
+              en: "When ZarinPal, PayPal, Stripe, Saman, or DigiPay reports a fee, it is stored on the payment. A merchant-borne fee is a cost of that invoice (operating expense 5600, cash reduced by the fee). A ZarinPal fee the customer paid on top is stored and is not a cost.",
+              fa: "وقتی زرین‌پال، پی‌پال، استرایپ، سامان یا دیجی‌پی کارمزد برگردانند، روی پرداخت ذخیره می‌شود. کارمزدی که از فروشنده کم شده هزینه همان فاکتور است (هزینه عملیاتی ۵۶۰۰، و صندوق به اندازه کارمزد کمتر). کارمزد زرین‌پال که مشتری جدا پرداخته ذخیره می‌شود و هزینه نیست.",
+            },
+            {
               en: "Use **Shipping label** to print receiver name, phone, and address for fulfillment.",
               fa: "با **برچسب ارسال** نام گیرنده، تلفن و آدرس را برای بسته‌بندی چاپ کنید.",
             },
@@ -2619,6 +2623,10 @@ window.DOCS_ADMIN = {
             {
               en: "Turn **Return to card** on when a refund must go back to the same card. The gateway is called before the local refund is saved. A refusal does not complete the refund. Wallet refunds stay on the wallet. ZarinPal, Saman and Mellat return the whole charge, so a partial amount is refused while this switch is on.",
               fa: "**برگشت به کارت** را وقتی روشن کنید که استرداد باید به همان کارت برگردد. درگاه قبل از ثبت استرداد محلی صدا زده می‌شود. رد شدن، استرداد را کامل نمی‌کند. استرداد کیف پول محلی می‌ماند. زرین‌پال، سامان و ملت کل مبلغ را برمی‌گردانند، پس با روشن بودن این کلید مبلغ جزئی رد می‌شود.",
+            },
+            {
+              en: "A reported gateway fee is saved on the payment. On an order it is posted as a cost of that invoice. The customer still paid the invoice total; the bank settles the total minus the fee.",
+              fa: "کارمزدی که درگاه اعلام کند روی پرداخت ذخیره می‌شود. اگر پرداخت برای سفارش باشد، هزینه همان فاکتور ثبت می‌شود. مشتری همان جمع فاکتور را داده؛ بانک جمع را منهای کارمزد واریز می‌کند.",
             },
             {
               en: "Mellat and Yapi Kredi answer the start call with `method: POST` and form fields. The storefront must submit that form; opening `redirectUrl` alone is not enough. Yapi Kredi also needs the card on the start call (it is not stored) and the shop server's IP whitelisted at the bank.",

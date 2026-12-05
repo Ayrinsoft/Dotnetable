@@ -85,7 +85,7 @@ public sealed class StripeGatewayProvider : PaymentGatewayProviderBase
             return GatewayVerifyResult.Fail("The payment was cancelled at the gateway.");
 
         using var message = new HttpRequestMessage(HttpMethod.Get,
-            $"https://api.stripe.com/v1/checkout/sessions/{Uri.EscapeDataString(sessionId)}");
+            $"https://api.stripe.com/v1/checkout/sessions/{Uri.EscapeDataString(sessionId)}?expand[]=payment_intent.latest_charge.balance_transaction");
         message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", SecretKey(ctx));
 
         using var response = await client.SendAsync(message, ct);
@@ -98,7 +98,14 @@ public sealed class StripeGatewayProvider : PaymentGatewayProviderBase
         if (!string.Equals(ReadJsonPath(element, "payment_status"), "paid", StringComparison.OrdinalIgnoreCase))
             return GatewayVerifyResult.Fail("Stripe reports the payment as not completed.");
 
-        return GatewayVerifyResult.Ok(ReadJsonPath(element, "payment_intent"));
+        var currency = ReadJsonPath(element, "currency");
+        var feeRaw = ReadJsonPath(element, "payment_intent.latest_charge.balance_transaction.fee");
+        decimal? fee = null;
+        if (long.TryParse(feeRaw, out var feeMinor) && feeMinor > 0)
+            fee = ZeroDecimalCurrencies.Contains(currency ?? "") ? feeMinor : feeMinor / 100m;
+
+        var intent = ReadJsonPath(element, "payment_intent.id") ?? ReadJsonPath(element, "payment_intent");
+        return GatewayVerifyResult.Ok(intent, gatewayFee: fee);
     }
 
     private static string AppendQuery(string url, string key, string value) =>
@@ -250,7 +257,11 @@ public sealed class PayPalGatewayProvider : PaymentGatewayProviderBase
             return GatewayVerifyResult.Fail($"PayPal reports the payment as {status ?? issue ?? "not completed"}.");
         }
 
-        return GatewayVerifyResult.Ok(
-            ReadJsonPath(element, "purchase_units.0.payments.captures.0.id") ?? orderId);
+        var captureId = ReadJsonPath(element, "purchase_units.0.payments.captures.0.id") ?? orderId;
+        var feeText = ReadJsonPath(element, "purchase_units.0.payments.captures.0.seller_receivable_breakdown.paypal_fee.value");
+        decimal? fee = decimal.TryParse(feeText, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var paypalFee) && paypalFee > 0
+            ? paypalFee
+            : null;
+        return GatewayVerifyResult.Ok(captureId, gatewayFee: fee);
     }
 }

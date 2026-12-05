@@ -7,6 +7,8 @@ namespace Dotnetable.Application.Financial;
 public static class FinancialTransactionTypes
 {
     public const string CustomerPayment = "CustomerPayment";
+    /// <summary>Fee a payment gateway withheld. Cash out and an operating expense of the sale when the payment has an order.</summary>
+    public const string GatewayFee = "GatewayFee";
     public const string CustomerRefund = "CustomerRefund";
     public const string AdditionalCharge = "AdditionalCharge";
     public const string OrderShipping = "OrderShipping";

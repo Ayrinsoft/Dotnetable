@@ -73,6 +73,8 @@ public sealed class OrderFinancialSummaryDto
     public decimal TaxTotal { get; init; }
     public decimal VendorSettlementTotal { get; init; }
     public decimal ReturnShippingTotal { get; init; }
+    /// <summary>Merchant-borne fees withheld by the payment gateway on this invoice.</summary>
+    public decimal GatewayFeeTotal { get; init; }
     /// <summary>Signed: negative is site loss on customer returns.</summary>
     public decimal ReturnSiteImpactTotal { get; init; }
 

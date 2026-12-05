@@ -93,7 +93,12 @@ public sealed class SamanGatewayProvider : PaymentGatewayProviderBase
         var paid = decimal.TryParse(raw, out var amount)
             ? FromGatewayAmount(amount, callback.CurrencyCode)
             : (decimal?)null;
-        return GatewayVerifyResult.Ok(refNum, paid, callback.Value("SecurePan"));
+        var wageRaw = ReadJsonPath(element, "TransactionDetail.Wage")
+            ?? ReadJsonPath(element, "Wage");
+        decimal? fee = decimal.TryParse(wageRaw, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var wage) && wage > 0
+            ? FromGatewayAmount(wage, callback.CurrencyCode)
+            : null;
+        return GatewayVerifyResult.Ok(refNum, paid, callback.Value("SecurePan"), fee);
     }
 
     public override async Task<GatewayRefundResult> RefundAsync(PaymentGatewayContext ctx,
