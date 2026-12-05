@@ -11,6 +11,7 @@
     var content = await Shortcodes.ExpandAsync(Model.Content);
 }
 
+@await Html.PartialAsync("_PreviewBanner")
 @await Html.PartialAsync("_PageHeader", (Model.Title, Model.Title))
 
 <section class="site-section">

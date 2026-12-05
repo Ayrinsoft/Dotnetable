@@ -26,4 +26,7 @@ public interface IPageService
     Task<List<PageDto>> GetTreeAsync(int websiteId, string? languageCode = null, CancellationToken ct = default);
     Task<PageDto?> GetBySlugAsync(int websiteId, string slug, string? languageCode = null, CancellationToken ct = default);
     Task<PageDto?> GetHomepageAsync(int websiteId, string? languageCode = null, CancellationToken ct = default);
+
+    /// <summary>Draft page for a signed preview link. Does not require publish status.</summary>
+    Task<PageDto?> GetForPreviewAsync(int websiteId, int pageId, string? languageCode = null, CancellationToken ct = default);
 }

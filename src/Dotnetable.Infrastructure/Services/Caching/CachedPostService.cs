@@ -121,6 +121,17 @@ public class CachedPostService : IPostService
     public Task<PostDetailDto?> GetBySlugAsync(int websiteId, string slug, string? languageCode = null, CancellationToken ct = default) =>
         _inner.GetBySlugAsync(websiteId, slug, languageCode, ct);
 
+    public Task<PostDetailDto?> GetForPreviewAsync(int websiteId, int postId, string? languageCode = null, CancellationToken ct = default) =>
+        _inner.GetForPreviewAsync(websiteId, postId, languageCode, ct);
+
+    public async Task<int> PublishDueAsync(CancellationToken ct = default)
+    {
+        var published = await _inner.PublishDueAsync(ct);
+        if (published > 0)
+            await InvalidateAsync(ct);
+        return published;
+    }
+
     public Task<PostDetailDto?> GetByStableKeyAsync(
         int websiteId, string stableKey, string? version = null, string? postTypeSlug = null,
         string? languageCode = null, CancellationToken ct = default) =>

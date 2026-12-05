@@ -9,6 +9,10 @@
 @inject ISnackbar Snackbar
 @inject IPageLocalizer L
 @inject ILanguageService LanguageService
+@inject IJSRuntime JS
+@inject JwtSettings Jwt
+@using Dotnetable.Application.Authorization
+@using Dotnetable.Application.Content
 
 <DNPageTitle Title=@(_isNew ? L["pages.new", "New Page"] : L["pages.edit", "Edit Page"]) />
 
@@ -137,6 +141,7 @@ else if (_model is not null)
                     }
 
                     <MudSwitch T="bool" @bind-Value="_model.IsHomepage" Color="Color.Primary" Label="@L["pages.homepage", "Homepage"]" />
+                    <MudText Typo="Typo.caption" Class="d-block mb-3">@L["pages.homepage_hint", "The public home page shows the published page with this switch on. If none is marked, a published page with the slug home is used."]</MudText>
                     <MudSwitch T="bool" @bind-Value="_model.CommentsEnabled" Color="Color.Primary" Label="@L["pages.comments", "Comments enabled"]" />
                     <MudSwitch T="bool" @bind-Value="_model.IsActive" Color="Color.Success"
                                Label="@(_model.IsActive ? L["active", "Active"] : L["inactive", "Inactive"])" />
@@ -151,6 +156,13 @@ else if (_model is not null)
 
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Class="mt-4"
                                OnClick="SaveAsync" Disabled="@(_saving || !_canEdit)">@L["save", "Save"]</MudButton>
+                    @if (!_isNew)
+                    {
+                        <MudButton Variant="Variant.Outlined" Color="Color.Secondary" FullWidth="true" Class="mt-2"
+                                   StartIcon="@Icons.Material.Filled.Visibility" OnClick="OpenPreviewAsync">
+                            @L["pages.preview", "Preview on the site"]
+                        </MudButton>
+                    }
                 </MudPaper>
             </MudItem>
         </MudGrid>
@@ -317,6 +329,25 @@ else if (_model is not null)
     {
         Translation(code).Content = html;
         _translationEditorVersions[code] = TranslationEditorVersion(code) + 1;
+    }
+
+    private async Task OpenPreviewAsync()
+    {
+        if (_model is null || _model.PageID <= 0 || string.IsNullOrWhiteSpace(_model.Slug))
+        {
+            Snackbar.Add(L["pages.preview_need_save", "Save the page before previewing it."], Severity.Warning);
+            return;
+        }
+
+        var site = await WebsiteService.GetByIdAsync(_model.WebsiteID);
+        var url = ContentPreviewLink.TryBuildUrl(site?.WebsiteAddress, Jwt.SigningKey, ContentPreviewToken.Page, _model.WebsiteID, _model.PageID, StorefrontPaths.Page(_model.Slug));
+        if (url is null)
+        {
+            Snackbar.Add(L["pages.preview_unavailable", "Set the website address and the signing key before opening a preview."], Severity.Warning);
+            return;
+        }
+
+        await JS.InvokeVoidAsync("open", url, "_blank");
     }
 
     private async Task SaveAsync()

@@ -14,6 +14,10 @@
 @inject ILanguageService LanguageService
 @inject ILocationService LocationService
 @inject IJSRuntime JS
+@inject IWebsiteService WebsiteService
+@inject JwtSettings Jwt
+@using Dotnetable.Application.Authorization
+@using Dotnetable.Application.Content
 
 <DNPageTitle Title=@(_isNew ? L["posts.new", "New Post"] : L["posts.edit", "Edit Post"]) />
 
@@ -168,6 +172,13 @@ else if (_model is not null)
                     }
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Class="mt-4"
                                OnClick="SaveAsync" Disabled="@(_saving || !_canEdit || _postTypes.Count == 0)">@L["save", "Save"]</MudButton>
+                    @if (!_isNew)
+                    {
+                        <MudButton Variant="Variant.Outlined" Color="Color.Secondary" FullWidth="true" Class="mt-2"
+                                   StartIcon="@Icons.Material.Filled.Visibility" OnClick="OpenPreviewAsync">
+                            @L["posts.preview", "Preview on the site"]
+                        </MudButton>
+                    }
                 </MudPaper>
 
                 <MudPaper Elevation="0" Class="app-card rounded-lg pa-4 mb-4">
@@ -983,6 +994,25 @@ else if (_model is not null)
             ShowSaveError(ex);
         }
         finally { _saving = false; }
+    }
+
+    private async Task OpenPreviewAsync()
+    {
+        if (_model is null || _model.PostID <= 0 || string.IsNullOrWhiteSpace(_model.Slug))
+        {
+            Snackbar.Add(L["posts.preview_need_save", "Save the post before previewing it."], Severity.Warning);
+            return;
+        }
+
+        var site = await WebsiteService.GetByIdAsync(_model.WebsiteID);
+        var url = ContentPreviewLink.TryBuildUrl(site?.WebsiteAddress, Jwt.SigningKey, ContentPreviewToken.Post, _model.WebsiteID, _model.PostID, StorefrontPaths.Post(_model.Slug));
+        if (url is null)
+        {
+            Snackbar.Add(L["posts.preview_unavailable", "Set the website address and the signing key before opening a preview."], Severity.Warning);
+            return;
+        }
+
+        await JS.InvokeVoidAsync("open", url, "_blank");
     }
 
     private async Task ForkEditionAsync()

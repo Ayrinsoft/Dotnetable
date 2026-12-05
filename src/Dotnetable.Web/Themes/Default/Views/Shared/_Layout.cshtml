@@ -61,6 +61,10 @@
     {
         <meta name="keywords" content="@metaKeywords" />
     }
+    @if (ViewData["NoIndex"] is true)
+    {
+        <meta name="robots" content="noindex, nofollow" />
+    }
     @if (!string.IsNullOrWhiteSpace(site?.FavIconUrl))
     {
         <link rel="icon" href="@site.FavIconUrl" />
@@ -274,9 +278,13 @@
         </div>
     }
 
+    @await Html.PartialAsync("_SlideshowZone", "header_top")
+
     <main>
         @RenderBody()
     </main>
+
+    @await Html.PartialAsync("_SlideshowZone", "footer_top")
 
     <!-- ── Footer ─────────────────────────────────────────────── -->
     <footer class="site-footer">
@@ -316,6 +324,7 @@
                             <li><a asp-controller="Home" asp-action="Services">Services</a></li>
                             <li><a asp-controller="Blog" asp-action="Index">Blog</a></li>
                             <li><a asp-controller="Home" asp-action="Contact">Contact</a></li>
+                            <li><a asp-controller="Home" asp-action="Report">Report a problem</a></li>
                         }
                     </ul>
                 </div>
@@ -352,6 +361,7 @@
                         }
                     }
                     <p class="mb-0"><a asp-controller="Home" asp-action="Contact">Send us a message →</a></p>
+                    <p class="mb-0 mt-2"><a asp-controller="Home" asp-action="Report">Report a problem</a></p>
                 </div>
             </div>
             @if (footerAds.Count > 0)

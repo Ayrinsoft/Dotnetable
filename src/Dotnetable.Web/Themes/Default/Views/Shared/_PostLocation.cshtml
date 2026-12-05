@@ -1,0 +1,22 @@
+@using System.Globalization
+@model Dotnetable.Application.DTOs.PostLocationDto
+@{
+    var lat = Model.Latitude.ToString(CultureInfo.InvariantCulture);
+    var lon = Model.Longitude.ToString(CultureInfo.InvariantCulture);
+    var minLon = (Model.Longitude - 0.02).ToString(CultureInfo.InvariantCulture);
+    var minLat = (Model.Latitude - 0.02).ToString(CultureInfo.InvariantCulture);
+    var maxLon = (Model.Longitude + 0.02).ToString(CultureInfo.InvariantCulture);
+    var maxLat = (Model.Latitude + 0.02).ToString(CultureInfo.InvariantCulture);
+    var place = string.Join(", ", new[] { Model.Address, Model.CityName }.Where(s => !string.IsNullOrWhiteSpace(s)));
+    var mapUrl = $"https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=16/{lat}/{lon}";
+    var embed = $"https://www.openstreetmap.org/export/embed.html?bbox={minLon}%2C{minLat}%2C{maxLon}%2C{maxLat}&layer=mapnik&marker={lat}%2C{lon}";
+}
+<figure class="post-location mt-4">
+    <iframe title="@place" src="@embed" style="border:0;width:100%;height:240px" loading="lazy"></iframe>
+    @if (!string.IsNullOrWhiteSpace(place))
+    {
+        <figcaption class="mt-2">
+            <a href="@mapUrl" target="_blank" rel="noopener">@place</a>
+        </figcaption>
+    }
+</figure>

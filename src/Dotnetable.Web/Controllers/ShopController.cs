@@ -18,24 +18,45 @@ public class ShopController : Controller
         IReadOnlyList<ProductCategoryDto> Categories,
         int Page, int TotalCount, int PageSize,
         string? Category, string? Brand, string? Search,
-        bool? InStock)
+        bool? InStock, string? Heading = null)
     {
         public int TotalPages => (int)Math.Ceiling((double)TotalCount / PageSize);
     }
 
-    public async Task<IActionResult> Index(
+    public Task<IActionResult> Index(
         int page = 1, string? category = null, string? brand = null, string? search = null,
-        bool? inStock = null, CancellationToken ct = default)
+        bool? inStock = null, CancellationToken ct = default) =>
+        ListAsync(page, category, brand, vendor: null, search, inStock, heading: null, ct);
+
+    public async Task<IActionResult> Brand(string slug, int page = 1, bool? inStock = null, CancellationToken ct = default)
     {
         var lang = CurrentLang();
-        var result = await _api.GetProductsAsync(category, brand, search, page: page, pageSize: PageSize, lang: lang, inStock: inStock, ct: ct);
-        var categories = await _api.GetProductCategoryTreeAsync(lang, ct);
+        var brands = await _api.GetBrandsAsync(lang, ct);
+        var brand = brands.FirstOrDefault(b => string.Equals(b.Slug, slug, StringComparison.OrdinalIgnoreCase));
+        if (brand is null) return NotFound();
+        return await ListAsync(page, category: null, brand.Slug, vendor: null, search: null, inStock, brand.Name, ct);
+    }
 
-        return View(new ShopListView(result.Items, categories, page, result.TotalCount, PageSize, category, brand, search, inStock));
+    public async Task<IActionResult> Vendor(string slug, int page = 1, bool? inStock = null, CancellationToken ct = default)
+    {
+        var lang = CurrentLang();
+        var vendors = await _api.GetVendorsAsync(lang, ct);
+        var vendor = vendors.FirstOrDefault(v => string.Equals(v.Slug, slug, StringComparison.OrdinalIgnoreCase));
+        if (vendor is null) return NotFound();
+        return await ListAsync(page, category: null, brand: null, vendor.Slug, search: null, inStock, vendor.Name, ct);
     }
 
     public Task<IActionResult> Category(string slug, int page = 1, bool? inStock = null, CancellationToken ct = default) =>
-        Index(page, category: slug, inStock: inStock, ct: ct);
+        ListAsync(page, category: slug, brand: null, vendor: null, search: null, inStock, heading: null, ct);
+
+    private async Task<IActionResult> ListAsync(
+        int page, string? category, string? brand, string? vendor, string? search, bool? inStock, string? heading, CancellationToken ct)
+    {
+        var lang = CurrentLang();
+        var result = await _api.GetProductsAsync(category, brand, search, page: page, pageSize: PageSize, lang: lang, inStock: inStock, vendor: vendor, ct: ct);
+        var categories = await _api.GetProductCategoryTreeAsync(lang, ct);
+        return View("Index", new ShopListView(result.Items, categories, page, result.TotalCount, PageSize, category, brand, search, inStock, heading));
+    }
 
     public async Task<IActionResult> Product(string slug, CancellationToken ct = default)
     {

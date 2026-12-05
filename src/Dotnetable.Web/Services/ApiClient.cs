@@ -259,14 +259,37 @@ public class ApiClient
             catch (NotSupportedException) { return Array.Empty<CategoryDto>(); }
         }) ?? Array.Empty<CategoryDto>();
 
-    /// <summary>A single active CMS page by slug, or null.</summary>
+    /// <summary>A single active CMS page by slug, or null. Uses by-slug so the slug "home" is not the homepage flag.</summary>
     public Task<PageDto?> GetPageAsync(string slug, string? lang = null, CancellationToken ct = default) =>
         CachedGetAsync($"page:{slug}:{lang}", async () =>
         {
-            var path = $"api/pages/{Uri.EscapeDataString(slug)}";
+            var path = $"api/pages/by-slug/{Uri.EscapeDataString(slug)}";
             if (!string.IsNullOrWhiteSpace(lang)) path += $"?lang={Uri.EscapeDataString(lang)}";
             return await GetOrNullAsync<PageDto>(path, ct);
         });
+
+    /// <summary>The page marked homepage, or null when none is published.</summary>
+    public Task<PageDto?> GetHomepageAsync(string? lang = null, CancellationToken ct = default) =>
+        CachedGetAsync($"page:homepage:{lang}", async () =>
+        {
+            var path = "api/pages/home";
+            if (!string.IsNullOrWhiteSpace(lang)) path += $"?lang={Uri.EscapeDataString(lang)}";
+            return await GetOrNullAsync<PageDto>(path, ct);
+        });
+
+    public Task<PageDto?> GetPagePreviewAsync(string token, string? lang = null, CancellationToken ct = default)
+    {
+        var path = $"api/pages/preview?token={Uri.EscapeDataString(token)}";
+        if (!string.IsNullOrWhiteSpace(lang)) path += $"&lang={Uri.EscapeDataString(lang)}";
+        return GetOrNullAsync<PageDto>(path, ct);
+    }
+
+    public Task<PostDetailDto?> GetPostPreviewAsync(string token, string? lang = null, CancellationToken ct = default)
+    {
+        var path = $"api/posts/preview?token={Uri.EscapeDataString(token)}";
+        if (!string.IsNullOrWhiteSpace(lang)) path += $"&lang={Uri.EscapeDataString(lang)}";
+        return GetOrNullAsync<PostDetailDto>(path, ct);
+    }
 
     /// <summary>Submits a visitor-filled contact form to the API's contact inbox.</summary>
     public Task<AuthApiResult> SubmitContactMessageAsync(ContactMessageRequest request, CancellationToken ct = default) =>
@@ -575,11 +598,12 @@ public class ApiClient
         string? category = null, string? brand = null, string? search = null,
         decimal? minPrice = null, decimal? maxPrice = null, int page = 1, int pageSize = 20,
         string? lang = null, string? currency = null, bool? inStock = null,
-        IReadOnlyList<int>? attributeOptionIds = null, CancellationToken ct = default)
+        IReadOnlyList<int>? attributeOptionIds = null, string? vendor = null, CancellationToken ct = default)
     {
         var query = new List<string> { $"page={page}", $"pageSize={pageSize}" };
         if (!string.IsNullOrWhiteSpace(category)) query.Add($"categorySlug={Uri.EscapeDataString(category)}");
         if (!string.IsNullOrWhiteSpace(brand)) query.Add($"brandSlug={Uri.EscapeDataString(brand)}");
+        if (!string.IsNullOrWhiteSpace(vendor)) query.Add($"vendorSlug={Uri.EscapeDataString(vendor)}");
         if (!string.IsNullOrWhiteSpace(search)) query.Add($"search={Uri.EscapeDataString(search)}");
         if (minPrice is decimal min) query.Add($"minPrice={min}");
         if (maxPrice is decimal max) query.Add($"maxPrice={max}");
@@ -634,6 +658,16 @@ public class ApiClient
         try { return await _http.GetFromJsonAsync<List<BrandDto>>(path, ct) ?? new(); }
         catch (HttpRequestException) { return Array.Empty<BrandDto>(); }
     }
+
+    public async Task<IReadOnlyList<VendorDto>> GetVendorsAsync(string? lang = null, CancellationToken ct = default)
+    {
+        var path = "api/vendors" + (string.IsNullOrWhiteSpace(lang) ? "" : $"?lang={Uri.EscapeDataString(lang)}");
+        try { return await _http.GetFromJsonAsync<List<VendorDto>>(path, ct) ?? new(); }
+        catch (HttpRequestException) { return Array.Empty<VendorDto>(); }
+    }
+
+    public Task<AuthApiResult> SubmitSiteReportAsync(SiteReportRequest request, CancellationToken ct = default) =>
+        PostAsync("api/SiteReports", request, ct);
 
     // ── Price lists ──────────────────────────────────────────────────
 

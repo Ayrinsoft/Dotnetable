@@ -1,0 +1,13 @@
+@using Dotnetable.Web.Services
+@model string
+@inject ApiClient Api
+@{
+    var css = ViewData["ZoneClass"] as string ?? "container my-4";
+    var slideshow = string.IsNullOrWhiteSpace(Model) ? null : await Api.GetSlideshowByPlacementAsync(Model);
+}
+@if (slideshow is not null)
+{
+    <section class="@css">
+        <partial name="_Slideshow" model="slideshow" />
+    </section>
+}

@@ -88,6 +88,9 @@ public class CachedPageService : IPageService
             _ttl,
             () => _inner.GetHomepageAsync(websiteId, languageCode, ct));
 
+    public Task<PageDto?> GetForPreviewAsync(int websiteId, int pageId, string? languageCode = null, CancellationToken ct = default) =>
+        _inner.GetForPreviewAsync(websiteId, pageId, languageCode, ct);
+
     private Task InvalidateAsync(CancellationToken ct)
     {
         _cache.RemoveByTag(Tag);

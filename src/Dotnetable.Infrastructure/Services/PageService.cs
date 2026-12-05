@@ -258,6 +258,15 @@ public class PageService : IPageService
         return page is null ? null : Project(page, Array.Empty<PageDto>(), languageCode);
     }
 
+    public async Task<PageDto?> GetForPreviewAsync(int websiteId, int pageId, string? languageCode = null, CancellationToken ct = default)
+    {
+        await using var _context = await _contextFactory.CreateDbContextAsync(ct);
+        var page = await _context.Pages.AsNoTracking()
+            .Include(p => p.PageTranslations)
+            .FirstOrDefaultAsync(p => p.PageID == pageId && p.WebsiteID == websiteId, ct);
+        return page is null ? null : Project(page, Array.Empty<PageDto>(), languageCode);
+    }
+
     // ── Projection helpers ──────────────────────────────────────────
 
     private static List<PageDto> BuildChildren(

@@ -25,13 +25,14 @@ public class ProductsController : BaseController
         [FromQuery] decimal? minPrice = null, [FromQuery] decimal? maxPrice = null,
         [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         [FromQuery] string? lang = null, [FromQuery] string? currency = null,
-        [FromQuery] bool? inStock = null, [FromQuery] int[]? attributeOptionIds = null, CancellationToken ct = default)
+        [FromQuery] bool? inStock = null, [FromQuery] int[]? attributeOptionIds = null,
+        [FromQuery] string? vendorSlug = null, CancellationToken ct = default)
     {
         var website = await ResolveWebsiteAsync(_websiteService, ct);
         if (website is null) return NotFound(new { message = "Website could not be resolved." });
 
         var result = await _productService.GetPublishedAsync(
-            website.WebsiteID, categorySlug, brandSlug, search, minPrice, maxPrice, page, GridQuery.ClampPageSize(pageSize), lang, currency, inStock, attributeOptionIds, ct);
+            website.WebsiteID, categorySlug, brandSlug, search, minPrice, maxPrice, page, GridQuery.ClampPageSize(pageSize), lang, currency, inStock, attributeOptionIds, vendorSlug, ct);
         return Ok(result);
     }
 

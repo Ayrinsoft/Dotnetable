@@ -188,6 +188,37 @@ app.MapControllerRoute(
     pattern: "price-lists/{slug}",
     defaults: new { controller = "PriceList", action = "Detail" });
 
+// Blog and shop read {slug}. The default template names that segment {id}, so these
+// routes are what the sitemap, IndexNow, social captions, and menus already publish.
+app.MapControllerRoute(
+    name: "blog-post",
+    pattern: "Blog/Post/{slug}",
+    defaults: new { controller = "Blog", action = "Post" });
+app.MapControllerRoute(
+    name: "blog-category",
+    pattern: "Blog/Category/{slug}",
+    defaults: new { controller = "Blog", action = "Category" });
+app.MapControllerRoute(
+    name: "blog-tag",
+    pattern: "Blog/Tag/{slug}",
+    defaults: new { controller = "Blog", action = "Tag" });
+app.MapControllerRoute(
+    name: "shop-product",
+    pattern: "Shop/Product/{slug}",
+    defaults: new { controller = "Shop", action = "Product" });
+app.MapControllerRoute(
+    name: "shop-category",
+    pattern: "Shop/Category/{slug}",
+    defaults: new { controller = "Shop", action = "Category" });
+app.MapControllerRoute(
+    name: "shop-brand",
+    pattern: "Shop/Brand/{slug}",
+    defaults: new { controller = "Shop", action = "Brand" });
+app.MapControllerRoute(
+    name: "shop-vendor",
+    pattern: "Shop/Vendor/{slug}",
+    defaults: new { controller = "Shop", action = "Vendor" });
+
 app.MapGet("/l/{code}", async (string code, ApiClient api, CancellationToken ct) =>
 {
     var url = await api.ResolveShortLinkAsync(code, ct);

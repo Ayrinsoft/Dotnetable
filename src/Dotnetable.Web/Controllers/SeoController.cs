@@ -108,6 +108,14 @@ public class SeoController : Controller
             foreach (var slug in postSlugs)
                 await WriteUrlAsync(writer, $"{baseUrl}/Blog/Post/{Uri.EscapeDataString(slug)}", null, "monthly", "0.6");
 
+            var brands = await SafeAsync(async () => await _api.GetBrandsAsync(ct: ct));
+            foreach (var brand in brands.Take(MaxUrlsPerSection))
+                await WriteUrlAsync(writer, $"{baseUrl}/Shop/Brand/{Uri.EscapeDataString(brand.Slug)}", null, "weekly", "0.5");
+
+            var vendors = await SafeAsync(async () => await _api.GetVendorsAsync(ct: ct));
+            foreach (var vendor in vendors.Take(MaxUrlsPerSection))
+                await WriteUrlAsync(writer, $"{baseUrl}/Shop/Vendor/{Uri.EscapeDataString(vendor.Slug)}", null, "weekly", "0.5");
+
             await writer.WriteEndElementAsync();
             await writer.WriteEndDocumentAsync();
         }

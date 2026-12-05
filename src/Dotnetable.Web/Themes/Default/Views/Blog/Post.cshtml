@@ -17,6 +17,7 @@
     var content = await Shortcodes.ExpandAsync(Model.Content);
 }
 
+@await Html.PartialAsync("_PreviewBanner")
 @await Html.PartialAsync("_PageHeader", (Model.Title, "Blog"))
 
 <section class="site-section">
@@ -96,6 +97,10 @@
                 <div class="post-content">
                     @Html.Raw(content)
                 </div>
+                @if (Model.HasLocation && Model.Location is not null)
+                {
+                    <partial name="_PostLocation" model="Model.Location" />
+                }
                 @{
                     var blogAds = await Api.GetAdvertisementsAsync("Blog", Context.Request.Cookies["lang"]);
                 }

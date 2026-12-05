@@ -3,7 +3,7 @@
 @model Dotnetable.Web.Controllers.ShopController.ShopListView
 @inject ApiClient Api
 @{
-    var title = "Shop";
+    var title = string.IsNullOrWhiteSpace(Model.Heading) ? "Shop" : Model.Heading;
     ViewData["Title"] = title;
     Layout = "/Themes/Default/Views/Shared/_Layout.cshtml";
     var sidebarAds = await Api.GetAdvertisementsAsync("Sidebar", Context.Request.Cookies["lang"]);
@@ -41,6 +41,7 @@
                        class="list-group-item list-group-item-action @(Model.InStock == false ? "active" : "")">Out of stock</a>
                 </div>
 
+                @await Html.PartialAsync("_SlideshowZone", "category_sidebar", new ViewDataDictionary(ViewData) { ["ZoneClass"] = "mt-4" })
                 @if (sidebarAds.Count > 0)
                 {
                     <div class="mt-4">

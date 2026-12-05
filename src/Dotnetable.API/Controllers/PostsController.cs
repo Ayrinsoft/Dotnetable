@@ -1,4 +1,5 @@
 using System.Net;
+using Dotnetable.Application.Authorization;
 using Dotnetable.Application.Content;
 using Dotnetable.Application.DTOs;
 using Dotnetable.Application.Interfaces;
@@ -20,14 +21,17 @@ public class PostsController : BaseController
     private readonly IContentVersionService _contentVersions;
     private readonly IWebsiteService _websiteService;
     private readonly IMemoryCache _cache;
+    private readonly JwtSettings _jwt;
 
     public PostsController(
-        IPostService postService, IContentVersionService contentVersions, IWebsiteService websiteService, IMemoryCache cache)
+        IPostService postService, IContentVersionService contentVersions, IWebsiteService websiteService, IMemoryCache cache,
+        JwtSettings jwt)
     {
         _postService = postService;
         _contentVersions = contentVersions;
         _websiteService = websiteService;
         _cache = cache;
+        _jwt = jwt;
     }
 
     /// <summary>Published posts, newest first, optionally filtered by post type / category / tag / author slug.</summary>
@@ -102,6 +106,21 @@ public class PostsController : BaseController
 
         var posts = await _postService.GetFeaturedAsync(website.WebsiteID, GridQuery.ClampPageSize(take, 4), lang, ct);
         return Ok(posts);
+    }
+
+    /// <summary>Draft or scheduled post for a signed preview token. Not listed and not counted as a view.</summary>
+    [HttpGet("preview")]
+    public async Task<IActionResult> Preview([FromQuery] string? token, [FromQuery] string? lang = null, CancellationToken ct = default)
+    {
+        var website = await ResolveWebsiteAsync(_websiteService, ct);
+        if (website is null) return NotFound(new { message = "Website could not be resolved." });
+        if (!ContentPreviewToken.TryRead(_jwt.SigningKey, token, out var kind, out var websiteId, out var postId)
+            || kind != ContentPreviewToken.Post
+            || websiteId != website.WebsiteID)
+            return NotFound();
+
+        var post = await _postService.GetForPreviewAsync(website.WebsiteID, postId, lang, ct);
+        return post is null ? NotFound() : Ok(post);
     }
 
     /// <summary>A single published post by slug (base or translated). Reading the post does not count a view.</summary>

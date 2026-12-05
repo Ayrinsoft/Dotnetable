@@ -1,0 +1,52 @@
+@{
+    ViewData["Title"] = "Report a problem";
+    Layout = "/Themes/Default/Views/Shared/_Layout.cshtml";
+}
+
+@await Html.PartialAsync("_PageHeader", ("Report a problem", "Report"))
+
+<section class="site-section">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <p class="text-muted">Tell us about a bug, a broken page, or content that should not be public. This is separate from the contact form.</p>
+                <div id="report-alert"></div>
+                <form id="report-form" class="row g-3" novalidate>
+                    <div class="col-md-6">
+                        <label class="form-label" for="reporterName">Name</label>
+                        <input class="form-control" id="reporterName" name="reporterName" required maxlength="200" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="emailAddress">Email</label>
+                        <input class="form-control" id="emailAddress" name="emailAddress" type="email" required maxlength="200" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="kind">What is wrong</label>
+                        <select class="form-select" id="kind" name="kind">
+                            <option value="1">A bug</option>
+                            <option value="2">A broken page</option>
+                            <option value="3">Wrong content</option>
+                            <option value="4">Inappropriate content</option>
+                            <option value="5">Something else</option>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="subject">Subject</label>
+                        <input class="form-control" id="subject" name="subject" required maxlength="300" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="messageBody">Details</label>
+                        <textarea class="form-control" id="messageBody" name="messageBody" rows="5" required maxlength="4000"></textarea>
+                    </div>
+                    <input type="text" name="website" class="d-none" tabindex="-1" autocomplete="off" />
+                    <div class="col-12" id="report-captcha"></div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary" id="report-submit">Send report</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+
+<script src="~/js/report.js" asp-append-version="true"></script>

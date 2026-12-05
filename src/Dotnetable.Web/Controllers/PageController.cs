@@ -16,7 +16,18 @@ public class PageController : Controller
         if (string.IsNullOrWhiteSpace(slug)) return NotFound();
 
         var lang = Request.Cookies["lang"];
-        var page = await _api.GetPageAsync(slug, string.IsNullOrWhiteSpace(lang) ? null : lang, ct);
+        var langOrNull = string.IsNullOrWhiteSpace(lang) ? null : lang;
+        var preview = Request.Query["preview"].ToString();
+        if (!string.IsNullOrWhiteSpace(preview))
+        {
+            var draft = await _api.GetPagePreviewAsync(preview, langOrNull, ct);
+            if (draft is null) return NotFound();
+            ViewData["NoIndex"] = true;
+            ViewData["PreviewBanner"] = true;
+            return base.View("View", draft);
+        }
+
+        var page = await _api.GetPageAsync(slug, langOrNull, ct);
         return page is null ? NotFound() : base.View("View", page);
     }
 }

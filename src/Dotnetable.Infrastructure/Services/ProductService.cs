@@ -977,7 +977,8 @@ public class ProductService : IProductService
         int websiteId, string? categorySlug, string? brandSlug, string? search,
         decimal? minPriceUsd, decimal? maxPriceUsd,
         int pageIndex, int pageSize, string? languageCode = null, string? currencyCode = null,
-        bool? inStock = null, IReadOnlyList<int>? attributeOptionIds = null, CancellationToken ct = default)
+        bool? inStock = null, IReadOnlyList<int>? attributeOptionIds = null,
+        string? vendorSlug = null, CancellationToken ct = default)
     {
         await using var _context = await _contextFactory.CreateDbContextAsync(ct);
 
@@ -1043,6 +1044,28 @@ public class ProductService : IProductService
         var combined = new List<(Product Product, Vendor? Vendor)>(localProducts.Count + linked.Count);
         combined.AddRange(localProducts.Select(p => ((Product Product, Vendor? Vendor))(p, null)));
         combined.AddRange(linked.Select(x => ((Product Product, Vendor? Vendor))(x.Product, x.Vendor)));
+
+        if (!string.IsNullOrWhiteSpace(vendorSlug))
+        {
+            var seller = await _context.Vendors.AsNoTracking()
+                .FirstOrDefaultAsync(v => v.WebsiteID == storeWebsiteId && v.IsActive && v.Slug == vendorSlug, ct);
+            if (seller is null)
+                return new PagedResult<ProductSummaryDto>();
+
+            var soldIds = await _context.VendorProducts.AsNoTracking()
+                .Where(vp => vp.VendorID == seller.VendorID && vp.IsActive)
+                .Join(_context.ProductVariants.AsNoTracking(),
+                    vp => vp.ProductVariantID,
+                    variant => variant.ProductVariantID,
+                    (vp, variant) => variant.ProductID)
+                .Distinct()
+                .ToListAsync(ct);
+            var sold = soldIds.ToHashSet();
+            combined = combined
+                .Where(x => x.Vendor?.VendorID == seller.VendorID || (x.Vendor is null && sold.Contains(x.Product.ProductID)))
+                .Select(x => x.Vendor is null ? (x.Product, (Vendor?)seller) : x)
+                .ToList();
+        }
 
         // Availability totals for filtering and summary projection.
         var stockByKey = await ResolveListingStockBulkAsync(storeWebsiteId, combined, ct);

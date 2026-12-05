@@ -1,3 +1,4 @@
+using Dotnetable.Application.Content;
 using Dotnetable.Application.DTOs;
 using Dotnetable.Application.Interfaces;
 using Dotnetable.Domain.Entities;
@@ -198,7 +199,7 @@ public class MenuService : IMenuService
 
         var menu = await LoadActiveMenusQuery(_context, websiteId)
             .FirstOrDefaultAsync(m => m.Location == (byte)location, ct);
-        return menu is null ? null : Project(menu, languageCode);
+        return menu is null ? null : await ProjectAsync(_context, menu, languageCode, ct);
     }
 
     public async Task<List<MenuDto>> GetActiveMenusAsync(int websiteId, string? languageCode = null, CancellationToken ct = default)
@@ -206,7 +207,10 @@ public class MenuService : IMenuService
         await using var _context = await _contextFactory.CreateDbContextAsync(ct);
 
         var menus = await LoadActiveMenusQuery(_context, websiteId).ToListAsync(ct);
-        return menus.Select(m => Project(m, languageCode)).ToList();
+        var result = new List<MenuDto>(menus.Count);
+        foreach (var menu in menus)
+            result.Add(await ProjectAsync(_context, menu, languageCode, ct));
+        return result;
     }
 
     // Takes the caller's context: an IQueryable is only valid while the context that built it is
@@ -220,9 +224,10 @@ public class MenuService : IMenuService
 
     // ── Projection helpers ──────────────────────────────────────────
 
-    private static MenuDto Project(Menu menu, string? languageCode)
+    private static async Task<MenuDto> ProjectAsync(AppDbContext context, Menu menu, string? languageCode, CancellationToken ct)
     {
         var items = menu.MenuItems.Where(i => i.IsActive).ToList();
+        var slugs = await LoadSlugsAsync(context, items, languageCode, ct);
         var byParent = items.ToLookup(i => i.ParentItemID);
 
         return new MenuDto
@@ -230,14 +235,15 @@ public class MenuService : IMenuService
             MenuID = menu.MenuID,
             Name = menu.Name,
             Location = (MenuLocation)menu.Location,
-            Items = BuildChildren(null, byParent, languageCode),
+            Items = BuildChildren(null, byParent, languageCode, slugs),
         };
     }
 
     private static IReadOnlyList<MenuItemDto> BuildChildren(
         int? parentId,
         ILookup<int?, MenuItem> byParent,
-        string? languageCode)
+        string? languageCode,
+        IReadOnlyDictionary<(byte Type, int Id), string> slugs)
     {
         var children = byParent[parentId].OrderBy(i => i.SortOrder).ThenBy(i => i.MenuItemID);
 
@@ -245,11 +251,11 @@ public class MenuService : IMenuService
         {
             MenuItemID = item.MenuItemID,
             Title = LocalizedTitle(item, languageCode),
-            Url = ResolveUrl(item),
+            Url = ResolveUrl(item, slugs),
             Icon = item.Icon,
             CssClass = item.CssClass,
             OpenInNewTab = item.OpenInNewTab,
-            Children = BuildChildren(item.MenuItemID, byParent, languageCode),
+            Children = BuildChildren(item.MenuItemID, byParent, languageCode, slugs),
         }).ToList();
     }
 
@@ -265,26 +271,109 @@ public class MenuService : IMenuService
     }
 
     /// <summary>
-    /// Final href for an item. A custom Url always wins (it's also the admin override for typed items);
-    /// otherwise a conventional path is built from the type's target id.
+    /// A filled URL wins. Otherwise the public slug route for that type (quiz routes stay numeric).
     /// </summary>
-    private static string ResolveUrl(MenuItem item)
+    private static string ResolveUrl(MenuItem item, IReadOnlyDictionary<(byte Type, int Id), string> slugs)
     {
-        if (!string.IsNullOrWhiteSpace(item.Url)) return item.Url!;
+        string? Slug(MenuItemType type, int? id) =>
+            id is int value && slugs.TryGetValue(((byte)type, value), out var slug) ? slug : null;
 
-        return (MenuItemType)item.ItemType switch
+        return MenuUrls.Resolve(new MenuLinkTarget(
+            item.ItemType,
+            item.Url,
+            Slug(MenuItemType.Page, item.PageID),
+            Slug(MenuItemType.Post, item.PostID),
+            Slug(MenuItemType.Category, item.CategoryID),
+            Slug(MenuItemType.Product, item.ProductID),
+            Slug(MenuItemType.ProductCategory, item.ProductCategoryID),
+            Slug(MenuItemType.Brand, item.BrandID),
+            Slug(MenuItemType.Vendor, item.VendorID),
+            item.QuizID,
+            item.QuizCategoryID));
+    }
+
+    private static async Task<Dictionary<(byte Type, int Id), string>> LoadSlugsAsync(
+        AppDbContext context, IReadOnlyList<MenuItem> items, string? languageCode, CancellationToken ct)
+    {
+        var map = new Dictionary<(byte Type, int Id), string>();
+        var pending = items.Where(i => string.IsNullOrWhiteSpace(i.Url)).ToList();
+        if (pending.Count == 0) return map;
+
+        void Put(MenuItemType type, int id, string? slug)
         {
-            MenuItemType.Page when item.PageID is int p => $"/page/{p}",
-            MenuItemType.Post when item.PostID is int p => $"/blog/post/{p}",
-            MenuItemType.Category when item.CategoryID is int c => $"/blog/category/{c}",
-            MenuItemType.Product when item.ProductID is int p => $"/product/{p}",
-            MenuItemType.ProductCategory when item.ProductCategoryID is int c => $"/shop/category/{c}",
-            MenuItemType.Brand when item.BrandID is int b => $"/brand/{b}",
-            MenuItemType.Vendor when item.VendorID is int v => $"/vendor/{v}",
-            MenuItemType.Quiz when item.QuizID is int q => $"/quiz/{q}",
-            MenuItemType.QuizCategory when item.QuizCategoryID is int c => $"/quiz/category/{c}",
-            _ => "#",
-        };
+            if (!string.IsNullOrWhiteSpace(slug))
+                map[((byte)type, id)] = slug;
+        }
+
+        static List<int> Ids(IEnumerable<MenuItem> rows, MenuItemType type, Func<MenuItem, int?> id) =>
+            rows.Where(i => i.ItemType == (byte)type).Select(id).Where(v => v is > 0).Select(v => v!.Value).Distinct().ToList();
+
+        var pageIds = Ids(pending, MenuItemType.Page, i => i.PageID);
+        if (pageIds.Count > 0)
+        {
+            var pages = await context.Pages.AsNoTracking().Include(p => p.PageTranslations)
+                .Where(p => pageIds.Contains(p.PageID)).ToListAsync(ct);
+            foreach (var page in pages)
+                Put(MenuItemType.Page, page.PageID, MenuUrls.PickSlug(page.Slug, page.PageTranslations.Select(t => (t.LanguageCode, (string?)t.Slug)), languageCode));
+        }
+
+        var postIds = Ids(pending, MenuItemType.Post, i => i.PostID);
+        if (postIds.Count > 0)
+        {
+            var posts = await context.Posts.AsNoTracking().Include(p => p.PostTranslations)
+                .Where(p => postIds.Contains(p.PostID)).ToListAsync(ct);
+            foreach (var post in posts)
+                Put(MenuItemType.Post, post.PostID, MenuUrls.PickSlug(post.Slug, post.PostTranslations.Select(t => (t.LanguageCode, (string?)t.Slug)), languageCode));
+        }
+
+        var categoryIds = Ids(pending, MenuItemType.Category, i => i.CategoryID);
+        if (categoryIds.Count > 0)
+        {
+            var categories = await context.Categories.AsNoTracking().Include(c => c.CategoryTranslations)
+                .Where(c => categoryIds.Contains(c.CategoryID)).ToListAsync(ct);
+            foreach (var category in categories)
+                Put(MenuItemType.Category, category.CategoryID, MenuUrls.PickSlug(category.Slug, category.CategoryTranslations.Select(t => (t.LanguageCode, (string?)t.Slug)), languageCode));
+        }
+
+        var productIds = Ids(pending, MenuItemType.Product, i => i.ProductID);
+        if (productIds.Count > 0)
+        {
+            var products = await context.Products.AsNoTracking().Include(p => p.ProductTranslations)
+                .Where(p => productIds.Contains(p.ProductID)).ToListAsync(ct);
+            foreach (var product in products)
+                Put(MenuItemType.Product, product.ProductID, MenuUrls.PickSlug(product.Slug, product.ProductTranslations.Select(t => (t.LanguageCode, (string?)t.Slug)), languageCode));
+        }
+
+        var productCategoryIds = Ids(pending, MenuItemType.ProductCategory, i => i.ProductCategoryID);
+        if (productCategoryIds.Count > 0)
+        {
+            var productCategories = await context.ProductCategories.AsNoTracking().Include(c => c.ProductCategoryTranslations)
+                .Where(c => productCategoryIds.Contains(c.ProductCategoryID)).ToListAsync(ct);
+            foreach (var category in productCategories)
+                Put(MenuItemType.ProductCategory, category.ProductCategoryID, MenuUrls.PickSlug(category.Slug, category.ProductCategoryTranslations.Select(t => (t.LanguageCode, (string?)t.Slug)), languageCode));
+        }
+
+        var brandIds = Ids(pending, MenuItemType.Brand, i => i.BrandID);
+        if (brandIds.Count > 0)
+        {
+            var brands = await context.Brands.AsNoTracking().Include(b => b.BrandTranslations)
+                .Where(b => brandIds.Contains(b.BrandID)).ToListAsync(ct);
+            foreach (var brand in brands)
+                Put(MenuItemType.Brand, brand.BrandID, MenuUrls.PickSlug(brand.Slug, brand.BrandTranslations.Select(t => (t.LanguageCode, (string?)t.Slug)), languageCode));
+        }
+
+        var vendorIds = Ids(pending, MenuItemType.Vendor, i => i.VendorID);
+        if (vendorIds.Count > 0)
+        {
+            var vendors = await context.Vendors.AsNoTracking()
+                .Where(v => vendorIds.Contains(v.VendorID))
+                .Select(v => new { v.VendorID, v.Slug })
+                .ToListAsync(ct);
+            foreach (var vendor in vendors)
+                Put(MenuItemType.Vendor, vendor.VendorID, vendor.Slug);
+        }
+
+        return map;
     }
 
 }

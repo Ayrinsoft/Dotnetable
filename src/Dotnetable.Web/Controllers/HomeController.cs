@@ -24,10 +24,10 @@ public class HomeController : Controller
         var lang = Request.Cookies["lang"];
         var langOrNull = string.IsNullOrWhiteSpace(lang) ? null : lang;
 
-        // The homepage body is a regular CMS page (slug "home", editable in Admin → Content →
-        // Pages, shortcodes supported). The generic hero/features markup in the view is only the
-        // fallback until that page is created.
-        var homePage = await _api.GetPageAsync("home", langOrNull, ct);
+        // The homepage body is the page marked Homepage. A page whose slug is "home" is the
+        // fallback when that switch is off. The generic hero in the view shows only when neither exists.
+        var homePage = await _api.GetHomepageAsync(langOrNull, ct)
+            ?? await _api.GetPageAsync("home", langOrNull, ct);
         if (homePage is not null)
             ViewData["HomeContentHtml"] = await _shortcodes.ExpandAsync(homePage.Content, ct);
 
@@ -73,6 +73,17 @@ public class HomeController : Controller
     public async Task<IActionResult> ContactSubmit([FromBody] ContactMessageRequest request, CancellationToken ct = default)
     {
         var result = await _api.SubmitContactMessageAsync(request, ct);
+        return StatusCode((int)result.Status, new { message = result.Message });
+    }
+
+    /// <summary>Visitor report of a bug or a content problem. The form posts to <see cref="ReportSubmit"/>.</summary>
+    [HttpGet]
+    public IActionResult Report() => View();
+
+    [HttpPost]
+    public async Task<IActionResult> ReportSubmit([FromBody] SiteReportRequest request, CancellationToken ct = default)
+    {
+        var result = await _api.SubmitSiteReportAsync(request, ct);
         return StatusCode((int)result.Status, new { message = result.Message });
     }
 

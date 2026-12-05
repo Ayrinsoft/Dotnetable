@@ -67,6 +67,12 @@ public interface IPostService
     /// crawlers that only fetch the post are left out of the counter.</summary>
     Task<PostDetailDto?> GetBySlugAsync(int websiteId, string slug, string? languageCode = null, CancellationToken ct = default);
 
+    /// <summary>Draft or scheduled post for a signed preview link. Does not require publish status.</summary>
+    Task<PostDetailDto?> GetForPreviewAsync(int websiteId, int postId, string? languageCode = null, CancellationToken ct = default);
+
+    /// <summary>Flips due scheduled posts to published and notifies IndexNow. Returns how many changed.</summary>
+    Task<int> PublishDueAsync(CancellationToken ct = default);
+
     /// <summary>
     /// The published edition for <paramref name="stableKey"/> at <paramref name="version"/>.
     /// A blank version uses the website's latest published content release, or the unversioned row.

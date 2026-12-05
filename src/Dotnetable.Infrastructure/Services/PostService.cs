@@ -15,6 +15,9 @@ public class PostService : IPostService
     /// <summary>Post.Status value that marks a post as publicly published.</summary>
     public const byte PublishedStatus = 1;
 
+    /// <summary>Waiting for <see cref="Post.ScheduledAt"/>. The publisher flips this to <see cref="PublishedStatus"/>.</summary>
+    public const byte ScheduledStatus = 2;
+
     private const int SlugMaxLength = 300;
 
     private readonly IDbContextFactory<AppDbContext> _contextFactory;
@@ -710,8 +713,9 @@ public class PostService : IPostService
             return roots;
 
         var hasOwnPosts = await context.Posts.AnyAsync(p =>
-            p.WebsiteID == websiteId && p.IsActive && p.Status == PublishedStatus &&
-            (p.PublishedAt == null || p.PublishedAt <= now) &&
+            p.WebsiteID == websiteId && p.IsActive &&
+            ((p.Status == PublishedStatus && (p.PublishedAt == null || p.PublishedAt <= now))
+             || (p.Status == ScheduledStatus && p.ScheduledAt != null && p.ScheduledAt <= now)) &&
             p.PostCategories.Any(pc => roots.Contains(pc.CategoryID)), ct);
         if (hasOwnPosts)
             return roots;
@@ -744,6 +748,36 @@ public class PostService : IPostService
         if (post is null) return null;
 
         return ProjectDetail(post, languageCode);
+    }
+
+    public async Task<PostDetailDto?> GetForPreviewAsync(int websiteId, int postId, string? languageCode = null, CancellationToken ct = default)
+    {
+        await using var _context = await _contextFactory.CreateDbContextAsync(ct);
+        var post = await WithDetails(_context.Posts.AsNoTracking())
+            .FirstOrDefaultAsync(p => p.PostID == postId && p.WebsiteID == websiteId, ct);
+        return post is null ? null : ProjectDetail(post, languageCode);
+    }
+
+    public async Task<int> PublishDueAsync(CancellationToken ct = default)
+    {
+        await using var _context = await _contextFactory.CreateDbContextAsync(ct);
+        var now = DateTime.UtcNow;
+        var due = await _context.Posts
+            .Where(p => p.IsActive && p.Status == ScheduledStatus && p.ScheduledAt != null && p.ScheduledAt <= now)
+            .ToListAsync(ct);
+        if (due.Count == 0) return 0;
+
+        foreach (var post in due)
+        {
+            post.Status = PublishedStatus;
+            var at = post.ScheduledAt ?? now;
+            post.PublishedAt = at > now ? now : at;
+        }
+
+        await _context.SaveChangesAsync(ct);
+        foreach (var post in due)
+            await _indexNow.NotifyPostAsync(post.PostID, ct);
+        return due.Count;
     }
 
     public async Task<PostDetailDto?> GetByStableKeyAsync(
@@ -803,8 +837,9 @@ public class PostService : IPostService
 
         var now = DateTime.UtcNow;
         var updated = await _context.Posts
-            .Where(p => p.PostID == postId && p.WebsiteID == websiteId && p.IsActive && p.Status == PublishedStatus &&
-                        (p.PublishedAt == null || p.PublishedAt <= now))
+            .Where(p => p.PostID == postId && p.WebsiteID == websiteId && p.IsActive &&
+                        ((p.Status == PublishedStatus && (p.PublishedAt == null || p.PublishedAt <= now))
+                         || (p.Status == ScheduledStatus && p.ScheduledAt != null && p.ScheduledAt <= now)))
             .ExecuteUpdateAsync(s => s.SetProperty(p => p.ViewCount, p => p.ViewCount + 1), ct);
         return updated > 0;
     }
@@ -835,8 +870,9 @@ public class PostService : IPostService
     // Takes the caller's context: an IQueryable is only valid while the context that built it is alive.
     private static IQueryable<Post> PublishedFilter(AppDbContext _context, int websiteId, DateTime now) =>
         _context.Posts.AsNoTracking()
-            .Where(p => p.WebsiteID == websiteId && p.IsActive && p.Status == PublishedStatus &&
-                (p.PublishedAt == null || p.PublishedAt <= now));
+            .Where(p => p.WebsiteID == websiteId && p.IsActive &&
+                ((p.Status == PublishedStatus && (p.PublishedAt == null || p.PublishedAt <= now))
+                 || (p.Status == ScheduledStatus && p.ScheduledAt != null && p.ScheduledAt <= now)));
 
     private static IQueryable<Post> WithDetails(IQueryable<Post> query) =>
         query

@@ -55,6 +55,16 @@ public class BlogController : Controller
 
     public async Task<IActionResult> Post(string slug, CancellationToken ct = default)
     {
+        var preview = Request.Query["preview"].ToString();
+        if (!string.IsNullOrWhiteSpace(preview))
+        {
+            var draft = await _api.GetPostPreviewAsync(preview, CurrentLang(), ct);
+            if (draft is null) return NotFound();
+            ViewData["NoIndex"] = true;
+            ViewData["PreviewBanner"] = true;
+            return View(draft);
+        }
+
         var post = await _api.GetPostAsync(slug, CurrentLang(), ct);
         if (post is null) return NotFound();
 
