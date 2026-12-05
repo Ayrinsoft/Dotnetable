@@ -2390,11 +2390,11 @@ window.DOCS_ADMIN = {
               fa: "Finance → Financial ledger. فیلتر تاریخ/نوع. سفارش‌های پرداخت‌شده breakdown می‌گیرند.",
             },
             {
-              en: "On an order, open Financial breakdown to review components; use Additional charge for extra amounts. Sellers open My settlements (vendor-visible amounts only). Ledger rows are created automatically when payment is recorded — no backfill UI.",
-              fa: "روی سفارش Financial breakdown را برای اجزا ببینید؛ برای مبلغ اضافه Additional charge. فروشنده: My settlements (فقط مبلغ تسویه). ردیف‌های دفتر کل با ثبت پرداخت خودکار ساخته می‌شوند — بدون UI بازسازی سفارش‌های قدیم.",
+              en: "On an order, open Financial breakdown to review components; use Additional charge for extra amounts. Sellers open My settlements (vendor-visible amounts only). Ledger rows are created automatically when payment is recorded — no backfill UI. Rent, a bank fee, or income with no order is typed on **Journals**, not on this ledger.",
+              fa: "روی سفارش Financial breakdown را برای اجزا ببینید؛ برای مبلغ اضافه Additional charge. فروشنده: My settlements (فقط مبلغ تسویه). ردیف‌های دفتر کل با ثبت پرداخت خودکار ساخته می‌شوند — بدون UI بازسازی سفارش‌های قدیم. اجاره، کارمزد بانک، یا درآمد بدون سفارش را در **دفتر روزنامه** می‌نویسید، نه در این دفتر.",
             },
           ],
-          related: ["orders", "settlements", "payments"],
+          related: ["journals", "orders", "settlements", "payments"],
         },
       ],
     },
@@ -2798,45 +2798,235 @@ window.DOCS_ADMIN = {
           id: "journals",
           title: { en: "Journals", fa: "دفتر روزنامه" },
           adminPath: "/finance/journals",
+          access: {
+            en: "accounting.view to read, accounting.post to enter / post / reverse, accounting.report for profit and loss",
+            fa: "accounting.view برای دیدن، accounting.post برای ثبت و برگشت، accounting.report برای سود و زیان و تراز",
+          },
           summary: {
-            en: "Manual day-book entries. Internal entries stay out of the tax file. Sealed-book entries are the posted rows you export for the tax office.",
-            fa: "ثبت دستی دفتر روزنامه. سند داخلی در خروجی مالیات نمی‌آید. سند دفتر پلمپ همان ردیف‌های ثبت‌شده‌ای است که برای اداره مالیات خروجی می‌گیرید.",
+            en: "The day book. Type income and expenses by hand. Leave Sealed book off and the entry stays out of the tax file. Turn it on and the posted entry is what you export for the tax office.",
+            fa: "دفتر روزنامه. درآمد و هزینه را دستی می‌نویسید. دفتر پلمپ خاموش یعنی سند در فایل مالیات نیست. روشن یعنی بعد از ثبت قطعی همان چیزی است که برای اداره مالیات خروجی می‌گیرید.",
           },
-          purpose: {
-            en: "Record income and expenses by hand without a second accounting system. Orders, payroll, and contracts still post their own journals. A posted row is changed only by reversal.",
-            fa: "درآمد و هزینه را دستی ثبت کنید و به نرم‌افزار حسابداری دوم نیاز نباشد. سفارش، حقوق و قرارداد همچنان سند خودشان را می‌سازند. سند ثبت‌شده فقط با برگشت عوض می‌شود.",
-          },
-          howTo: [
+          purpose: [
             {
-              en: "Finance → Journals → Journal entry. Debit and credit must match. Leave Sealed book off for an internal entry. Turn it on when the posted entry belongs in the tax export. The date must fall in an open fiscal period. Save draft, or Post.",
-              fa: "مالی → دفتر روزنامه → ثبت سند. جمع بدهکار و بستانکار باید برابر باشد. برای سند داخلی، دفتر پلمپ را خاموش بگذارید. وقتی سند باید در خروجی مالیات باشد آن را روشن کنید. تاریخ باید داخل یک دوره مالی باز باشد. پیش‌نویس ذخیره کنید یا ثبت قطعی بزنید.",
+              en: "One ledger, two books. **Internal** is for management (rent or income you are not putting in the tax file). **Sealed book** is the plomb book: posted rows with the switch on are the tax export. Both stay in profit and loss and the trial balance until you turn on **Sealed book only**.",
+              fa: "یک دفتر، دو کتاب. **داخلی** برای مدیریت است (اجاره یا درآمدی که در فایل مالیات نمی‌گذارید). **دفتر پلمپ** همان دفتری است که برای مالیات نگه می‌دارید: سطرهای ثبت‌شده با سوئیچ روشن. هر دو در سود و زیان و تراز می‌آیند تا **فقط دفتر پلمپ** را روشن کنید.",
             },
             {
-              en: "Filter the list by All, Sealed book, or Internal. Excel downloads posted lines for that book. Drafts stay off the file. On a draft you typed by hand, open it and Edit. System journals cannot be edited.",
-              fa: "فهرست را روی همه، دفتر پلمپ، یا داخلی فیلتر کنید. اکسل فقط سطرهای ثبت‌شده همان دفتر را می‌دهد. پیش‌نویس داخل فایل نیست. پیش‌نویسی که خودتان زده‌اید را باز کنید و ویرایش کنید. سند سیستمی قابل ویرایش نیست.",
-            },
-            {
-              en: "Profit and loss and the trial balance include internal entries until you turn on Sealed book only. Add a named account (rent, salary) under Chart of accounts before you pick it on a line.",
-              fa: "سود و زیان و تراز آزمایشی سند داخلی را هم می‌آورند تا وقتی «فقط دفتر پلمپ» را روشن کنید. قبل از انتخاب در سطر سند، حسابی مثل اجاره یا حقوق را در سرفصل حساب‌ها بسازید.",
+              en: "Orders, payroll, and agency contracts already write their own journals. Do not type those amounts again here or income is doubled. This screen is for money the shop never saw as an order: rent, salary paid outside payroll, a bank fee, cash income with no invoice in the system.",
+              fa: "سفارش، حقوق و قرارداد آژانس سند خودشان را می‌سازند. همان مبلغ را اینجا دوباره ننویسید وگرنه درآمد دوبار حساب می‌شود. این صفحه برای پولی است که سفارش نشده: اجاره، حقوقی که خارج از سیستم حقوق داده شده، کارمزد بانک، درآمد نقدی بدون فاکتور داخل سیستم.",
             },
           ],
-          related: ["chart-of-accounts", "fiscal-periods", "contracts"],
+          howTo: [
+            {
+              en: "Open a fiscal period first if this year has none: **Finance → Fiscal periods → Generate periods**. A journal date outside an open period cannot be saved. A closed period is report-only.",
+              fa: "اگر امسال دوره ندارید اول بسازید: **مالی → دوره‌های مالی → Generate periods**. تاریخی که داخل دوره باز نباشد ذخیره نمی‌شود. دوره بسته فقط برای گزارش است.",
+            },
+            {
+              en: "If the account does not exist, add it under **Finance → Chart of accounts** (code up to 20 characters, a name, and the type). Expense for a cost, Income for revenue, Asset for cash or bank. Then return here.",
+              fa: "اگر حساب وجود ندارد در **مالی → سرفصل حساب‌ها** بسازید (کد تا ۲۰ نویسه، نام، و نوع). هزینه برای خرج، درآمد برای عایدی، دارایی برای صندوق یا بانک. بعد برگردید به همین صفحه.",
+            },
+            {
+              en: "**Finance → Journals → Journal entry** (needs accounting.post). Set the date, the currency, and the description. **Sealed book** stays off for an internal entry. Turn it on only when this posted entry must be in the tax file.",
+              fa: "**مالی → دفتر روزنامه → ثبت سند** (دسترسی accounting.post). تاریخ، ارز و شرح را بگذارید. برای سند داخلی **دفتر پلمپ** خاموش می‌ماند. فقط وقتی این سند ثبت‌شده باید در فایل مالیات باشد آن را روشن کنید.",
+            },
+            {
+              en: "Each line is one account and either a debit or a credit, never both. Add lines until the two totals match and are greater than zero. The totals turn green when they match. **Save draft** keeps it editable. **Post** numbers it into the book (JE-year-month-sequence) and locks it.",
+              fa: "هر سطر یک حساب است و یا بدهکار یا بستانکار، نه هر دو. سطر اضافه کنید تا دو جمع برابر و بزرگ‌تر از صفر شوند. وقتی برابرند سبز می‌شوند. **پیش‌نویس** قابل ویرایش می‌ماند. **ثبت قطعی** شماره می‌گیرد (JE-سال‌ماه-ردیف) و قفل می‌شود.",
+            },
+            {
+              en: "Open a draft you typed and use **Edit**. A posted row, and any journal that came from an order, payroll, or a contract, is not edited. Use **Reverse**. The reversal stays in the same book (internal or sealed). Then enter the correct journal if you still need it.",
+              fa: "پیش‌نویسی که خودتان زده‌اید را باز کنید و **ویرایش** بزنید. سند ثبت‌شده، و سندی که از سفارش، حقوق یا قرارداد آمده، ویرایش نمی‌شود. **برگشت** بزنید. برگشت در همان کتاب می‌ماند (داخلی یا پلمپ). اگر هنوز لازم است، سند درست را جدا ثبت کنید.",
+            },
+            {
+              en: "On the list, set the dates and the book: **All**, **Sealed book (tax)**, or **Internal**. **Excel** downloads posted lines only; drafts are not in the file. For the tax office, filter Sealed book, then Excel. On the journal itself, attach the scan (invoice or receipt) from the detail page.",
+              fa: "در فهرست، تاریخ و کتاب را بگذارید: **همه**، **دفتر پلمپ (مالیات)**، یا **داخلی**. **Excel** فقط سطرهای ثبت‌شده را می‌دهد؛ پیش‌نویس داخل فایل نیست. برای اداره مالیات فیلتر را دفتر پلمپ بگذارید و Excel بگیرید. روی خود سند، از صفحه جزئیات اسکن فاکتور یا رسید را پیوست کنید.",
+            },
+          ],
+          sections: [
+            {
+              title: { en: "Internal expense — stays out of tax", fa: "هزینه داخلی — داخل مالیات نمی‌رود" },
+              body: {
+                en: "Use this when you paid a cost and you do not want it in the tax export. Example: office rent of 50,000,000 paid from cash.",
+                fa: "وقتی هزینه‌ای داده‌اید و نمی‌خواهید در خروجی مالیات باشد. مثال: اجاره دفتر ۵۰٬۰۰۰٬۰۰۰ از صندوق.",
+              },
+              items: [
+                { en: "Account, once: code `6100`, name Rent, type **Expense**, active.", fa: "یک بار حساب: کد `6100`، نام اجاره، نوع **هزینه**، فعال." },
+                { en: "New journal. Date inside the open period. Sealed book **off**.", fa: "سند جدید. تاریخ داخل دوره باز. دفتر پلمپ **خاموش**." },
+                { en: "Line 1: `6100` Rent, debit 50,000,000, credit empty.", fa: "سطر ۱: `6100` اجاره، بدهکار ۵۰٬۰۰۰٬۰۰۰، بستانکار خالی." },
+                { en: "Line 2: `1100` Cash (or `1200` Bank if it left the bank), debit empty, credit 50,000,000.", fa: "سطر ۲: `1100` صندوق (یا `1200` بانک اگر از بانک رفته)، بدهکار خالی، بستانکار ۵۰٬۰۰۰٬۰۰۰." },
+                { en: "Description: rent for the month, internal. Post. The list chip says **Internal**. It is absent from a Sealed-book Excel.", fa: "شرح: اجاره همان ماه، داخلی. ثبت قطعی. چیپ فهرست **داخلی** است. در اکسل دفتر پلمپ نیست." },
+              ],
+            },
+            {
+              title: { en: "Internal income — stays out of tax", fa: "درآمد داخلی — داخل مالیات نمی‌رود" },
+              body: {
+                en: "Cash came in and you are not putting it in the tax file. Do not use `4100` Sales or `4500` Agency contract income; those belong to orders and contracts. Add your own income account.",
+                fa: "پول آمده و آن را در فایل مالیات نمی‌گذارید. از `4100` فروش یا `4500` درآمد قرارداد استفاده نکنید؛ آن‌ها مال سفارش و قراردادند. حساب درآمد خودتان را بسازید.",
+              },
+              items: [
+                { en: "Account, once: code `4600`, name Other receipts, type **Income**.", fa: "یک بار حساب: کد `4600`، نام سایر دریافت‌ها، نوع **درآمد**." },
+                { en: "Line 1: `1100` Cash (or `1200` Bank), debit the amount.", fa: "سطر ۱: `1100` صندوق (یا `1200` بانک)، بدهکار به مبلغ." },
+                { en: "Line 2: `4600`, credit the same amount. Sealed book **off**. Post.", fa: "سطر ۲: `4600`، بستانکار همان مبلغ. دفتر پلمپ **خاموش**. ثبت قطعی." },
+              ],
+            },
+            {
+              title: { en: "Sealed expense paid now", fa: "هزینه دفتر پلمپ که همان روز پرداخت شده" },
+              body: {
+                en: "Same shape as the rent example, but turn **Sealed book** on before you post. That posted journal is included in the tax Excel, and in profit and loss when Sealed book only is on.",
+                fa: "همان شکل اجاره، ولی قبل از ثبت قطعی **دفتر پلمپ** را روشن کنید. آن سند ثبت‌شده در اکسل مالیات می‌آید، و در سود و زیان وقتی فقط دفتر پلمپ روشن است.",
+              },
+              items: [
+                { en: "Debit the expense account (`6100` or a new one such as `6200` Salary). Credit `1100` or `1200` for the same amount.", fa: "بدهکار حساب هزینه (`6100` یا یکی مثل `6200` حقوق). بستانکار `1100` یا `1200` به همان مبلغ." },
+                { en: "Sealed book **on**. Description should name the month and the supplier. Post, then attach the invoice scan on the detail page.", fa: "دفتر پلمپ **روشن**. شرح، ماه و طرف حساب را بگوید. ثبت قطعی، بعد اسکن فاکتور را در جزئیات سند پیوست کنید." },
+              ],
+            },
+            {
+              title: { en: "Sealed expense on credit, then the payment", fa: "هزینه نسیه در دفتر پلمپ، بعد پرداختش" },
+              body: {
+                en: "Two journals. Both must be sealed, or the tax trial balance will show the expense without the payable, or the payment without the expense.",
+                fa: "دو سند. هر دو باید پلمپ باشند، وگرنه تراز مالیاتی هزینه را بدون بدهی نشان می‌دهد، یا پرداخت را بدون هزینه.",
+              },
+              items: [
+                { en: "On the invoice date: debit the expense, credit `2100` Accounts payable. Sealed book **on**. Post.", fa: "در تاریخ فاکتور: بدهکار هزینه، بستانکار `2100` حساب‌های پرداختنی. دفتر پلمپ **روشن**. ثبت قطعی." },
+                { en: "On the day you pay: debit `2100`, credit `1100` or `1200`, same amount. Sealed book **on**. Post.", fa: "روزی که پرداخت می‌کنید: بدهکار `2100`، بستانکار `1100` یا `1200`، همان مبلغ. دفتر پلمپ **روشن**. ثبت قطعی." },
+              ],
+            },
+            {
+              title: { en: "Sealed income you will file", fa: "درآمدی که در دفتر پلمپ می‌ماند" },
+              body: {
+                en: "Money you will show to the tax office and that did not already become an order or a contract. If it is an order, record the order instead. If it is an agency contract, activate the contract instead.",
+                fa: "پولی که به اداره مالیات نشان می‌دهید و از قبل سفارش یا قرارداد نشده. اگر سفارش است، سفارش را ثبت کنید. اگر قرارداد آژانس است، قرارداد را فعال کنید.",
+              },
+              items: [
+                { en: "Debit `1100` or `1200` when the cash arrives, or debit `1300` Accounts receivable if they will pay later.", fa: "اگر پول آمده بدهکار `1100` یا `1200`. اگر بعداً می‌دهند بدهکار `1300` حساب‌های دریافتنی." },
+                { en: "Credit an income account you added (or `4400` Other income). Sealed book **on**. Post.", fa: "بستانکار حساب درآمدی که ساخته‌اید (یا `4400` سایر درآمدها). دفتر پلمپ **روشن**. ثبت قطعی." },
+                { en: "When a receivable is collected later: debit cash or bank, credit `1300`, sealed **on**. Do not credit income again.", fa: "وقتی طلب بعداً وصول شد: بدهکار صندوق یا بانک، بستانکار `1300`، پلمپ **روشن**. درآمد را دوباره بستانکار نکنید." },
+              ],
+            },
+            {
+              title: { en: "What to hand the tax office", fa: "چه چیزی را برای اداره مالیات برمی‌دارید" },
+              items: [
+                { en: "**Journals**, dates of the filing period, book = Sealed book, then **Excel**. Columns are entry, date, account, debit, credit, description, and ReportToTax. Only posted lines. Reversed rows stay in the file together with their reversal, so the pair nets to zero.", fa: "**دفتر روزنامه**، تاریخ دوره اظهار، کتاب = دفتر پلمپ، بعد **Excel**. ستون‌ها: شماره، تاریخ، حساب، بدهکار، بستانکار، شرح، و ReportToTax. فقط سطر ثبت‌شده. سند برگشت‌خورده همراه برگشتش در فایل می‌ماند تا جمع جفت صفر شود." },
+                { en: "**Finance → Profit & loss** and **Finance → Trial balance**, same dates, **Sealed book only** on, then Excel. With that switch off, internal journals are included on purpose.", fa: "**مالی → سود و زیان** و **مالی → تراز آزمایشی**، همان تاریخ‌ها، **فقط دفتر پلمپ** روشن، بعد Excel. اگر آن سوئیچ خاموش باشد، سند داخلی عمداً داخل گزارش است." },
+                { en: "VAT filing windows under **Sales → Tax periods** are a separate snapshot of invoices. They do not replace this day book.", fa: "دوره‌های اظهار مالیات بر ارزش افزوده در **فروش → دوره‌های مالیاتی** اسنپ‌شات فاکتورهاست و جای این دفتر روزنامه را نمی‌گیرد." },
+              ],
+              callout: {
+                tone: "warn",
+                text: {
+                  en: "Posting needs an open fiscal period on that date. If you see “No fiscal period covers this date” or “Fiscal period is closed”, generate or reopen the period, then post. A failed post after a successful save leaves the draft; open it from the list and post again.",
+                  fa: "ثبت قطعی به دوره مالی باز در همان تاریخ نیاز دارد. اگر «No fiscal period covers this date» یا «Fiscal period is closed» دیدید، دوره را بسازید یا باز کنید و بعد ثبت کنید. اگر ذخیره شده ولی ثبت قطعی خطا داده، پیش‌نویس مانده؛ از فهرست بازش کنید و دوباره ثبت قطعی بزنید.",
+                },
+              },
+            },
+          ],
+          tips: [
+            {
+              en: "The number is assigned when the draft is saved, not only when you post. A line with an amount and no account is rejected. Debit and credit on the same line are rejected.",
+              fa: "شماره هنگام ذخیره پیش‌نویس می‌آید، نه فقط موقع ثبت قطعی. سطر با مبلغ و بدون حساب رد می‌شود. بدهکار و بستانکار روی یک سطر رد می‌شود.",
+            },
+            {
+              en: "Website 1’s master user picks the website on the list; the new-entry button follows that website. A client admin only writes the site they are signed into.",
+              fa: "کاربر مستر وب‌سایت ۱ سایت را بالای فهرست انتخاب می‌کند و دکمه سند جدید همان سایت را باز می‌کند. ادمین سایت مشتری فقط سایت خودش را می‌نویسد.",
+            },
+            {
+              en: "Deactivating an account hides it from new lines. Journals already posted on it stay in the reports.",
+              fa: "غیرفعال کردن حساب آن را از سطرهای جدید برمی‌دارد. سندی که قبلاً با آن ثبت شده در گزارش می‌ماند.",
+            },
+          ],
+          related: ["chart-of-accounts", "fiscal-periods", "profit-and-loss", "trial-balance", "contracts", "ledger"],
+          keywords: [
+            { en: "journal day book sealed tax internal manual expense income", fa: "دفتر روزنامه پلمپ مالیات داخلی هزینه درآمد سند" },
+          ],
         },
         {
           id: "chart-of-accounts",
           title: { en: "Chart of accounts", fa: "سرفصل حساب‌ها" },
           adminPath: "/finance/coa",
+          access: {
+            en: "accounting.view to read, accounting.post to add or rename",
+            fa: "accounting.view برای دیدن، accounting.post برای ساختن و تغییر نام",
+          },
           summary: {
-            en: "Seeded accounts plus accounts you add (cash, income, expense). System accounts can be renamed or deactivated, not deleted.",
-            fa: "حساب‌های آماده به‌علاوه حسابی که خودتان می‌سازید (صندوق، درآمد، هزینه). حساب سیستمی را می‌توان تغییر نام داد یا غیرفعال کرد، نه حذف.",
+            en: "The accounts you pick on a journal line. Seeded accounts already exist. Add your own for rent, salary, and other income.",
+            fa: "حساب‌هایی که در سطر سند انتخاب می‌کنید. حساب‌های آماده از قبل هستند. اجاره، حقوق و سایر درآمد را خودتان اضافه می‌کنید.",
+          },
+          purpose: [
+            {
+              en: "A new account is not a system account: you choose the code, the name, and the type. A system account (marked *) can be renamed or switched off, not deleted and not given a new code. Profit and loss reads **Income** and **Expense** only. Cash, bank, receivables, and payables are **Asset** or **Liability**, so they show on the trial balance and not as profit.",
+              fa: "حساب جدید سیستمی نیست: کد، نام و نوع را خودتان می‌گذارید. حساب سیستمی (علامت *) را می‌توان تغییر نام داد یا خاموش کرد، نه حذف و نه کد جدید. سود و زیان فقط **درآمد** و **هزینه** را می‌خواند. صندوق، بانک، دریافتنی و پرداختنی **دارایی** یا **بدهی** هستند و در تراز می‌آیند، نه در سود.",
+            },
+          ],
+          howTo: [
+            {
+              en: "**Finance → Chart of accounts**. Code up to 20 characters, name up to 200, type, Active on, Save. Click a row to load it back into the form.",
+              fa: "**مالی → سرفصل حساب‌ها**. کد تا ۲۰ نویسه، نام تا ۲۰۰، نوع، فعال روشن، ذخیره. روی ردیف بزنید تا در فرم بیاید.",
+            },
+            {
+              en: "Suggested codes that do not collide with the seeded list: `6100` rent, `6200` salary outside payroll, `6300` bank fees, `4600` income you type by hand. Leave `4100`, `4500`, `4510`, `5100`, and `5700` for the system.",
+              fa: "کدهای پیشنهادی که با فهرست آماده تداخل ندارند: `6100` اجاره، `6200` حقوق خارج از سیستم حقوق، `6300` کارمزد بانک، `4600` درآمد دستی. `4100`، `4500`، `4510`، `5100` و `5700` را برای سیستم بگذارید.",
+            },
+          ],
+          sections: [
+            {
+              title: { en: "Accounts already on every website", fa: "حساب‌هایی که روی هر سایت از قبل هست" },
+              definitions: [
+                { term: { en: "1100 / 1200", fa: "1100 / 1200" }, def: { en: "Cash and Bank. Credit these when money leaves; debit them when money arrives.", fa: "صندوق و بانک. وقتی پول می‌رود بستانکار، وقتی پول می‌آید بدهکار." } },
+                { term: { en: "1300 / 2100", fa: "1300 / 2100" }, def: { en: "Accounts receivable and Accounts payable. Use them when the invoice and the cash are on different days.", fa: "دریافتنی و پرداختنی. وقتی فاکتور و پول در دو روز است." } },
+                { term: { en: "2200", fa: "2200" }, def: { en: "Tax payable. Orders and contracts post tax here. Do not retype that tax by hand.", fa: "مالیات پرداختنی. سفارش و قرارداد مالیات را اینجا می‌نشانند. همان مالیات را دستی دوباره ننویسید." } },
+                { term: { en: "4100, 4200, 4300, 4400", fa: "4100، 4200، 4300، 4400" }, def: { en: "Sales, shipping income, markup, other income. `4400` is the safe seeded account for sealed or internal income you type yourself.", fa: "فروش، درآمد ارسال، روکشی، سایر درآمد. `4400` حساب آماده امن برای درآمدی است که خودتان می‌نویسید، چه پلمپ چه داخلی." } },
+                { term: { en: "4500 / 4510 / 5700", fa: "4500 / 4510 / 5700" }, def: { en: "Agency contract income, installment financing, and agency contract cost. Written when a contract is activated.", fa: "درآمد قرارداد، کارمزد اقساط، و هزینه قرارداد. با فعال شدن قرارداد نوشته می‌شوند." } },
+                { term: { en: "5100–5600", fa: "5100 تا 5600" }, def: { en: "Cost of goods, payroll, employer insurance, refunds, vendor settlements, operating expenses. `5600` can take a sealed operating cost if you do not want a new code.", fa: "بهای تمام‌شده، حقوق، بیمه کارفرما، تخفیف و استرداد، تسویه فروشنده، هزینه‌های عملیاتی. اگر کد جدید نمی‌خواهید یک هزینه عملیاتی پلمپ را می‌توانید روی `5600` بگذارید." } },
+              ],
+            },
+          ],
+          tips: [
+            {
+              en: "The code must be unique on that website. Turning Active off hides the account on the journal form. Journals already posted keep it.",
+              fa: "کد در همان سایت یکتا است. خاموش کردن فعال، حساب را از فرم سند برمی‌دارد. سندهایی که قبلاً ثبت شده‌اند همان حساب را نگه می‌دارند.",
+            },
+          ],
+          related: ["journals", "fiscal-periods", "profit-and-loss"],
+          keywords: [
+            { en: "chart account rent salary expense income", fa: "سرفصل حساب اجاره حقوق هزینه درآمد" },
+          ],
+        },
+        {
+          id: "profit-and-loss",
+          title: { en: "Profit and loss", fa: "سود و زیان" },
+          adminPath: "/finance/reports/pnl",
+          access: { en: "accounting.report", fa: "accounting.report" },
+          summary: {
+            en: "Income minus expenses from posted journals. Internal entries are included until Sealed book only is on.",
+            fa: "درآمد منهای هزینه از سندهای ثبت‌شده. سند داخلی هم هست تا فقط دفتر پلمپ را روشن کنید.",
+          },
+          purpose: {
+            en: "Use the switch off for the management result (internal plus sealed). Turn **Sealed book only** on for the figure that matches the tax-file journals. Drafts are ignored. Reversed journals drop out.",
+            fa: "سوئیچ خاموش یعنی نتیجه مدیریتی (داخلی به‌علاوه پلمپ). **فقط دفتر پلمپ** روشن یعنی عددی که با سندهای فایل مالیات می‌خواند. پیش‌نویس نادیده گرفته می‌شود. سند برگشت‌خورده کنار می‌رود.",
           },
           howTo: [
             {
-              en: "Finance → Chart of accounts. Enter a code up to 20 characters and a name, pick Asset, Liability, Equity, Income, or Expense, and Save. Click a row to rename it or turn it off. Use the account on a journal line.",
-              fa: "مالی → سرفصل حساب‌ها. کد تا ۲۰ نویسه و نام را بگذارید، نوع را دارایی، بدهی، سرمایه، درآمد یا هزینه انتخاب کنید و ذخیره کنید. روی ردیف بزنید تا نام عوض شود یا غیرفعال شود. بعد همان حساب را در سطر سند انتخاب کنید.",
+              en: "**Finance → Profit & loss**. Set the dates, run, then Excel. The file has income rows, expense rows, and net profit.",
+              fa: "**مالی → سود و زیان**. تاریخ را بگذارید، اجرا کنید، بعد Excel. فایل ردیف درآمد، ردیف هزینه و سود خالص دارد.",
             },
           ],
-          related: ["journals", "fiscal-periods"],
+          related: ["journals", "trial-balance", "chart-of-accounts"],
+        },
+        {
+          id: "trial-balance",
+          title: { en: "Trial balance", fa: "تراز آزمایشی" },
+          adminPath: "/finance/reports/trial-balance",
+          access: { en: "accounting.report", fa: "accounting.report" },
+          summary: {
+            en: "Debit and credit totals by account from posted journals. The same Sealed book only switch as profit and loss.",
+            fa: "جمع بدهکار و بستانکار هر حساب از سندهای ثبت‌شده. همان سوئیچ فقط دفتر پلمپ که در سود و زیان است.",
+          },
+          howTo: [
+            {
+              en: "**Finance → Trial balance**. For the tax office, turn **Sealed book only** on, use the filing dates, and export Excel. With the switch off you see internal cash and expenses too.",
+              fa: "**مالی → تراز آزمایشی**. برای اداره مالیات **فقط دفتر پلمپ** را روشن کنید، تاریخ اظهار را بگذارید و Excel بگیرید. سوئیچ خاموش یعنی صندوق و هزینه داخلی را هم می‌بینید.",
+            },
+          ],
+          related: ["journals", "profit-and-loss", "fiscal-periods"],
         },
         {
           id: "fiscal-periods",
