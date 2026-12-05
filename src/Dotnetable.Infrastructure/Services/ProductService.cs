@@ -1,6 +1,7 @@
 using Dotnetable.Application;
 using Dotnetable.Application.Catalog;
 using Dotnetable.Application.DTOs;
+using Dotnetable.Application.Financial;
 using Dotnetable.Application.Interfaces;
 using Dotnetable.Domain.Entities;
 using Dotnetable.Domain.Enums;
@@ -525,6 +526,9 @@ public class ProductService : IProductService
                     OverridePrice = v.OverridePrice,
                     Weight = v.Weight,
                     Barcode = v.Barcode,
+                    PurchaseCost = v.PurchaseCost < 0 ? 0 : v.PurchaseCost,
+                    MarginAmount = v.MarginAmount,
+                    MarginPercent = v.MarginPercent,
                     IsActive = v.IsActive,
                     CreatedAt = now,
                 };
@@ -553,6 +557,9 @@ public class ProductService : IProductService
                 current.OverridePrice = v.OverridePrice;
                 current.Weight = v.Weight;
                 current.Barcode = v.Barcode;
+                current.PurchaseCost = v.PurchaseCost < 0 ? 0 : v.PurchaseCost;
+                current.MarginAmount = v.MarginAmount;
+                current.MarginPercent = v.MarginPercent;
                 current.IsActive = v.IsActive;
 
                 if (priceChanged)
@@ -705,6 +712,12 @@ public class ProductService : IProductService
         var rateVal = usdToLocal.Value;
         foreach (var v in variants)
         {
+            if (SellMargin.IsConfigured(v.MarginAmount, v.MarginPercent) && v.PurchaseCost > 0)
+            {
+                v.ReferencePrice = SellMargin.Price(v.PurchaseCost, v.MarginAmount, v.MarginPercent);
+                if (rateVal > 0)
+                    v.ReferencePriceUsd = Math.Round(v.ReferencePrice / rateVal, 4, MidpointRounding.AwayFromZero);
+            }
             if (v.ReferencePrice <= 0 && v.ReferencePriceUsd > 0)
                 v.ReferencePrice = Math.Round(v.ReferencePriceUsd * rateVal, 4, MidpointRounding.AwayFromZero);
             if (v.ReferencePriceUsd <= 0 && v.ReferencePrice > 0)

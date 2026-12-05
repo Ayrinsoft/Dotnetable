@@ -1396,8 +1396,8 @@ window.DOCS_ADMIN = {
               fa: "Products → New. General (عنوان، اسلاگ، نوع، توضیح)، طبقه‌بندی، واریانت/SKU، قیمت، مدیا را پر کنید.",
             },
             {
-              en: "Save. For physical goods, ensure inventory/vendor stock is set so items are sellable.",
-              fa: "ذخیره. برای کالای فیزیکی موجودی/استوک فروشنده را بگذارید تا قابل‌فروش شود.",
+              en: "Save. For physical goods, ensure inventory/vendor stock is set so items are sellable. Next to the customer price set purchase cost, a fixed profit, and a percent of that cost. 1,000,000 + 10,000 + 1.5% sells at 1,025,000. Leave both profit fields at zero to keep a price you typed. The same three fields are on each seller row; that row is the price the customer pays. A later receipt reprices a row that has a margin, using the typed cost, or the warehouse average when the typed cost is zero.",
+              fa: "ذخیره. برای کالای فیزیکی موجودی فروشنده را بگذارید تا قابل‌فروش شود. کنار قیمت مشتری بهای خرید، سود ثابت و درصد همان بها را بگذارید. ۱٬۰۰۰٬۰۰۰ + ۱۰٬۰۰۰ + ۱٫۵٪ می‌شود ۱٬۰۲۵٬۰۰۰. اگر هر دو سود صفر باشند، قیمتی که تایپ کرده‌اید می‌ماند. همین سه فیلد روی هر ردیف فروشنده است و قیمت مشتری همان ردیف است. رسید بعدی، ردیفی که حاشیه دارد را دوباره قیمت می‌کند: بهای تایپ‌شده، یا اگر صفر باشد میانگین انبار.",
             },
             {
               en: "Use **Preview** (list eye icon, edit header, or invoice/order line link) at `/catalog/products/{id}/preview?variantId=` — storefront-like view of gallery, description, variants, attributes, warranties. Works for **unpublished / inactive** products so you can QA before publish.",
@@ -2180,8 +2180,8 @@ window.DOCS_ADMIN = {
           },
           purpose: [
             {
-              en: "**WarehouseStock** is the physical book (on hand + reserved). At checkout, listings **and** the default warehouse are reserved.",
-              fa: "**WarehouseStock** دفتر فیزیکی است (موجود + رزرو). هنگام checkout هم لیستینگ و هم انبار پیش‌فرض رزرو می‌شوند.",
+              en: "**WarehouseStock** is the physical book (on hand + reserved). Checkout reserves the site's own listing and then every active warehouse, the default one first. Stock in a second warehouse can complete the order. Each warehouse gets its own outbound pick.",
+              fa: "**WarehouseStock** دفتر فیزیکی است (موجود + رزرو). هنگام checkout اول لیستینگ خود سایت رزرو می‌شود و بعد همه انبارهای فعال، از انبار پیش‌فرض. موجودی انبار دوم هم سفارش را پر می‌کند. برای هر انبار یک سند خروج جدا ساخته می‌شود.",
             },
             {
               en: "**InventoryItem** mirrors warehouse totals after stock documents are posted (and still holds reservations for open orders).",
@@ -2202,14 +2202,14 @@ window.DOCS_ADMIN = {
               fa: "**انبار جدید** یا آیکون ویرایش ردیف دیالوگ کد، نام، آدرس، پیش‌فرض و فعال را باز می‌کند. کد در سایت باید یکتا باشد. اگر یکی را پیش‌فرض کنید، پیش‌فرض بقیه برداشته می‌شود.",
             },
             {
-              en: "Receive stock with **Inbound** stock documents; sell via order outbound pick; returns create **Return** documents after refund.",
-              fa: "ورود کالا با سند **Inbound**؛ فروش با برداشت خروجی سفارش؛ برگشت بعد از استرداد سند **Return** می‌سازد.",
+              en: "Receive stock with **Inbound**. Posting it raises the one non-site seller listing to the warehouse on-hand total, so the goods are sellable. A site-linked seller is not overwritten. If several of your own sellers list the same variant, their quantities stay as you typed them. The line shows the variant barcode.",
+              fa: "ورود کالا با سند **Inbound**. با ثبت آن، اگر فقط یک فروشندهٔ غیر از سایت لینک‌شده این کالا را دارد، موجودی قابل‌فروش او برابر موجود انبار می‌شود و کالا قابل فروش است. فروشندهٔ سایت لینک‌شده عوض نمی‌شود. اگر چند فروشندهٔ خودتان همان تنوع را دارند، تعدادشان همان است که تایپ کرده‌اید. بارکد تنوع روی خط سند دیده می‌شود.",
             },
           ],
           tips: [
             {
-              en: "Ship is blocked in the order UI when warehouse on-hand is insufficient — restock (inbound) or refund the customer.",
-              fa: "اگر موجودی انبار کافی نباشد، ارسال در UI سفارش قفل می‌شود — تأمین (inbound) یا استرداد به مشتری.",
+              en: "Ship is blocked when on-hand across all active warehouses is short. An inbound with a unit cost debits inventory (1400) and credits accounts payable (2100). A supplier on that document opens an unpaid settlement on Finance → Settlement balances; paying it only posts the cash, not a second inventory credit. A count or adjustment moves inventory against other income (up) or cost of goods (down) and does not open a supplier bill. The unit cost is the site currency. Dollars are that amount divided by the site USD rate, and a missing rate stores no dollars.",
+              fa: "اگر موجود همه انبارهای فعال کم باشد، ارسال قفل می‌شود. ورود با بهای واحد، موجودی (۱۴۰۰) را بدهکار و حساب‌های پرداختنی (۲۱۰۰) را بستانکار می‌کند. اگر روی سند تأمین‌کننده باشد، یک تسویه باز در مالی → مانده تسویه ساخته می‌شود. پرداخت آن فقط همان نقد است و موجودی را دوباره بستانکار نمی‌کند. شمارش یا تعدیل، موجودی را در برابر سایر درآمدها (افزایش) یا بهای تمام‌شده (کاهش) جابه‌جا می‌کند و بدهی تأمین‌کننده نمی‌سازد. بهای واحد ارز سایت است. دلار همان مبلغ تقسیم بر نرخ دلار سایت است و اگر نرخ نباشد دلاری ذخیره نمی‌شود.",
             },
           ],
           related: ["stock-documents", "warehouse-tasks", "inventory-stock", "orders", "payments-refunds"],
@@ -2828,8 +2828,8 @@ window.DOCS_ADMIN = {
               fa: "مالی → مانده تسویه. تاریخ آخرین تسویه، مبلغ آن، و مانده را بخوانید.",
             },
             {
-              en: "Choose Settle, type how much of the outstanding balance you are paying, and the bank reference. The line under the amount says what will be paid and what will remain. Paying the whole balance closes it.",
-              fa: "تسویه را بزنید، بگویید از مانده چقدر را الان می‌دهید، و مرجع بانک را بنویسید. زیر مبلغ نوشته می‌شود چقدر تسویه می‌شود و چقدر می‌ماند. اگر همه مانده را بدهید بسته می‌شود.",
+              en: "Choose Settle, type how much of the outstanding balance you are paying, and the bank reference. The line under the amount says what will be paid and what will remain. Paying the whole balance closes it. Example: you owe 100,000,000, you pay 80,000,000, and 20,000,000 stays for the next settlement. A posted warehouse receipt with a supplier adds that receipt to the same outstanding balance.",
+              fa: "تسویه را بزنید، بگویید از مانده چقدر را الان می‌دهید، و مرجع بانک را بنویسید. زیر مبلغ نوشته می‌شود چقدر تسویه می‌شود و چقدر می‌ماند. اگر همه مانده را بدهید بسته می‌شود. مثلاً ۱۰۰ میلیون بدهکارید، ۸۰ میلیون می‌دهید و ۲۰ میلیون برای تسویه بعد می‌ماند. رسید انباری که تأمین‌کننده دارد، همان مبلغ را به همین مانده اضافه می‌کند.",
             },
           ],
           related: ["settlements", "vendors", "bank-accounts", "journals"],

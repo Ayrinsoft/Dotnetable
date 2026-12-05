@@ -61,6 +61,15 @@ public interface IFinancialLedgerService
     /// </summary>
     Task PostInventoryCogsReversalForReturnAsync(int orderId, int stockDocumentId, int? memberId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Posts a stock-document value movement once per document.
+    /// Receipt is Dr inventory Cr accounts payable. An increase without a supplier is Dr inventory Cr other income.
+    /// A decrease is Dr COGS Cr inventory. Does not post vendor-settlement expense.
+    /// </summary>
+    Task PostStockValueAsync(
+        int websiteId, int stockDocumentId, decimal amount, decimal amountUsd, string currencyCode,
+        string transactionType, string title, int? memberId, CancellationToken ct = default);
+
     /// <summary>Vendor settlement / payable amount (vendor-visible).</summary>
     Task PostVendorSettlementAsync(
         int websiteId, int? vendorId, int? settlementId, int? orderId, int? orderItemId,

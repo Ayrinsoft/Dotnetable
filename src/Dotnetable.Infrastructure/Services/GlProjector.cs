@@ -172,6 +172,27 @@ public class GlProjector : IGlProjector
             lines.Add(Cr(cogs, inventoryCogsRev, "COGS reverse"));
         }
 
+        var inventoryReceipt = Sum(FinancialTransactionTypes.InventoryReceipt);
+        if (inventoryReceipt > 0 && inventory > 0 && ap > 0)
+        {
+            lines.Add(Dr(inventory, inventoryReceipt, "Inventory receipt"));
+            lines.Add(Cr(ap, inventoryReceipt, "Accounts payable"));
+        }
+
+        var inventoryIncrease = Sum(FinancialTransactionTypes.InventoryIncrease);
+        if (inventoryIncrease > 0 && inventory > 0 && otherInc > 0)
+        {
+            lines.Add(Dr(inventory, inventoryIncrease, "Inventory increase"));
+            lines.Add(Cr(otherInc, inventoryIncrease, "Inventory increase"));
+        }
+
+        var inventoryDecrease = Sum(FinancialTransactionTypes.InventoryDecrease);
+        if (inventoryDecrease > 0 && inventory > 0 && cogs > 0)
+        {
+            lines.Add(Dr(cogs, inventoryDecrease, "Inventory decrease"));
+            lines.Add(Cr(inventory, inventoryDecrease, "Inventory decrease"));
+        }
+
         var productCost = Sum(FinancialTransactionTypes.ProductCost);
         if (productCost > 0 && inventoryCogs <= 0 && cogs > 0 && ap > 0)
         {

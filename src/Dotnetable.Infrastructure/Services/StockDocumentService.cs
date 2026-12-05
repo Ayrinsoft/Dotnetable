@@ -1,5 +1,6 @@
 using Dotnetable.Application.Authorization;
 using Dotnetable.Application.DTOs;
+using Dotnetable.Application.Financial;
 using Dotnetable.Application.Interfaces;
 using Dotnetable.Domain.Entities;
 using Dotnetable.Domain.Enums;
@@ -106,6 +107,7 @@ public class StockDocumentService : IStockDocumentService
         }
 
         var seq = await _context.StockDocuments.CountAsync(d => d.WebsiteID == websiteId, ct) + 1;
+        var usdToLocal = await SiteFx.UsdToLocalAsync(_context, websiteId, ct);
         var doc = new StockDocument
         {
             WebsiteID = websiteId,
@@ -150,7 +152,7 @@ public class StockDocumentService : IStockDocumentService
                 BookQuantity = book,
                 CountedQuantity = counted,
                 UnitCost = l.UnitCost,
-                UnitCostUsd = l.UnitCost,
+                UnitCostUsd = StockCost.ToUsd(l.UnitCost, usdToLocal),
                 Note = l.Note,
                 ReturnCondition = cond,
                 HealthGrade = grade,
@@ -215,6 +217,7 @@ public class StockDocumentService : IStockDocumentService
                         await _inventory.AdjustAsync(doc.WebsiteID, line.ProductVariantID, Math.Abs(line.Quantity), line.UnitCost,
                             $"Stock doc {doc.DocumentNumber}", memberId ?? 0, ct);
                         await SyncInventoryFromWarehouseAsync(doc.WebsiteID, line.ProductVariantID, ct);
+                        await AlignOwnListingAsync(_context, doc.WebsiteID, line.ProductVariantID, ct);
                         break;
                     case StockDocumentType.Count:
                         // Quantity is variance (Counted − Book). Zero variance = no stock change.
@@ -225,6 +228,7 @@ public class StockDocumentService : IStockDocumentService
                                 $"Count {doc.DocumentNumber} variance {line.Quantity} (book {line.BookQuantity} → counted {line.CountedQuantity})",
                                 memberId ?? 0, ct);
                             await SyncInventoryFromWarehouseAsync(doc.WebsiteID, line.ProductVariantID, ct);
+                            await AlignOwnListingAsync(_context, doc.WebsiteID, line.ProductVariantID, ct);
                         }
                         break;
                     case StockDocumentType.Outbound:
@@ -243,6 +247,7 @@ public class StockDocumentService : IStockDocumentService
                                 $"Stock doc {doc.DocumentNumber}", memberId ?? 0, ct);
                         }
                         await SyncInventoryFromWarehouseAsync(doc.WebsiteID, line.ProductVariantID, ct);
+                        await AlignOwnListingAsync(_context, doc.WebsiteID, line.ProductVariantID, ct);
                         break;
                     case StockDocumentType.Transfer:
                         if (line.Quantity <= 0)
@@ -250,6 +255,7 @@ public class StockDocumentService : IStockDocumentService
                         await AdjustWarehouseAsync(_context, doc.FromWarehouseID, line.ProductVariantID, -line.Quantity, clearReserved: 0, ct);
                         await AdjustWarehouseAsync(_context, doc.ToWarehouseID, line.ProductVariantID, line.Quantity, clearReserved: 0, ct);
                         await SyncInventoryFromWarehouseAsync(doc.WebsiteID, line.ProductVariantID, ct);
+                        await AlignOwnListingAsync(_context, doc.WebsiteID, line.ProductVariantID, ct);
                         break;
                     case StockDocumentType.Return:
                         await PostReturnLineAsync(_context, doc, line, memberId, ct);
@@ -268,6 +274,9 @@ public class StockDocumentService : IStockDocumentService
         doc.PostedByMemberID = memberId;
         AddHistory(_context, doc, from, (byte)StockDocumentStatus.Posted, "Posted", memberId);
         await _context.SaveChangesAsync(ct);
+
+        try { await PostStockBooksAsync(_context, doc, type, memberId, ct); }
+        catch { /* never break stock post for the books */ }
 
         // Align GL inventory with warehouse: COGS on outbound, reverse COGS on sellable return.
         if (doc.OrderID is int cogsOrderId)
@@ -370,7 +379,7 @@ public class StockDocumentService : IStockDocumentService
             BookQuantity = book,
             CountedQuantity = counted,
             UnitCost = line.UnitCost,
-            UnitCostUsd = line.UnitCost,
+            UnitCostUsd = StockCost.ToUsd(line.UnitCost, await SiteFx.UsdToLocalAsync(_context, doc.WebsiteID, ct)),
             Note = line.Note,
             ReturnCondition = type == StockDocumentType.Return
                 ? (line.ReturnCondition == 0 ? (byte)StockItemCondition.New : line.ReturnCondition)
@@ -627,6 +636,31 @@ public class StockDocumentService : IStockDocumentService
             .FirstOrDefaultAsync(ct);
     }
 
+    public async Task<IReadOnlyList<StockDocument>> ListActiveOutboundsForOrderAsync(int orderId, CancellationToken ct = default)
+    {
+        await using var _lease = await DbLease.OpenAsync(_contextFactory, ct);
+        var _context = _lease.Context;
+
+        return await _context.StockDocuments.AsNoTracking()
+            .Where(d => d.OrderID == orderId
+                && d.DocumentType == (byte)StockDocumentType.Outbound
+                && d.Status != (byte)StockDocumentStatus.Cancelled
+                && d.Status != (byte)StockDocumentStatus.Rejected)
+            .OrderBy(d => d.StockDocumentID)
+            .ToListAsync(ct);
+    }
+
+    public async Task CancelOpenOutboundsForOrderAsync(int orderId, int? memberId, string? note, CancellationToken ct = default)
+    {
+        var docs = await ListActiveOutboundsForOrderAsync(orderId, ct);
+        foreach (var doc in docs)
+        {
+            if (doc.Status is (byte)StockDocumentStatus.Posted or (byte)StockDocumentStatus.Cancelled or (byte)StockDocumentStatus.Rejected)
+                continue;
+            await CancelAsync(doc.StockDocumentID, memberId, note ?? "Order cancelled", ct);
+        }
+    }
+
     public async Task<StockDocument?> GetReturnForOrderAsync(int orderId, CancellationToken ct = default)
     {
         await using var _lease = await DbLease.OpenAsync(_contextFactory, ct);
@@ -654,56 +688,71 @@ public class StockDocumentService : IStockDocumentService
 
         var existing = await _context.StockDocuments
             .Include(d => d.StockDocumentLines)
-            .FirstOrDefaultAsync(d =>
+            .Where(d =>
                 d.OrderID == orderId
                 && d.DocumentType == (byte)StockDocumentType.Outbound
                 && d.Status != (byte)StockDocumentStatus.Cancelled
-                && d.Status != (byte)StockDocumentStatus.Rejected, ct);
+                && d.Status != (byte)StockDocumentStatus.Rejected)
+            .OrderBy(d => d.StockDocumentID)
+            .FirstOrDefaultAsync(ct);
         if (existing is not null)
             return (true, null, existing);
 
         if (!await WebsiteHasWarehouseAsync(order.WebsiteID, ct))
             return (true, null, null);
 
-        var physical = BuildPhysicalLines(order);
+        var usdToLocal = await SiteFx.UsdToLocalAsync(_context, order.WebsiteID, ct);
+        var physical = BuildPhysicalLines(order, usdToLocal);
         if (physical.Count == 0)
             return (true, null, null);
 
-        var fromWh = await DefaultWarehouseId(_context, order.WebsiteID, ct);
-        var seq = await _context.StockDocuments.CountAsync(d => d.WebsiteID == order.WebsiteID, ct) + 1;
-        var doc = new StockDocument
-        {
-            WebsiteID = order.WebsiteID,
-            DocumentNumber = $"OUT-{order.OrderNumber}",
-            DocumentType = (byte)StockDocumentType.Outbound,
-            Status = (byte)StockDocumentStatus.Submitted,
-            FromWarehouseID = fromWh,
-            OrderID = order.OrderID,
-            Note = $"Auto pick for order {order.OrderNumber}",
-            RequestedByMemberID = memberId,
-            SubmittedAt = DateTime.UtcNow,
-            CreatedAt = DateTime.UtcNow,
-        };
-        if (await _context.StockDocuments.AnyAsync(d => d.WebsiteID == order.WebsiteID && d.DocumentNumber == doc.DocumentNumber, ct))
-            doc.DocumentNumber = $"OUT-{order.OrderNumber}-{seq:D4}";
+        var buckets = await AllocateOutboundAsync(_context, order, physical, ct);
+        if (buckets.Count == 0)
+            return (true, null, null);
 
-        foreach (var l in physical)
+        var seq = await _context.StockDocuments.CountAsync(d => d.WebsiteID == order.WebsiteID, ct);
+        StockDocument? first = null;
+        var index = 0;
+        foreach (var bucket in buckets)
         {
-            doc.StockDocumentLines.Add(new StockDocumentLine
+            index++;
+            seq++;
+            var number = index == 1 ? $"OUT-{order.OrderNumber}" : $"OUT-{order.OrderNumber}-{index:D2}";
+            if (await _context.StockDocuments.AnyAsync(d => d.WebsiteID == order.WebsiteID && d.DocumentNumber == number, ct))
+                number = $"OUT-{order.OrderNumber}-{seq:D4}";
+
+            var doc = new StockDocument
             {
-                ProductVariantID = l.ProductVariantID,
-                Quantity = l.Quantity,
-                UnitCost = l.UnitCost,
-                UnitCostUsd = l.UnitCost,
-                Note = l.Note,
-                ReturnCondition = 0,
-            });
+                WebsiteID = order.WebsiteID,
+                DocumentNumber = number,
+                DocumentType = (byte)StockDocumentType.Outbound,
+                Status = (byte)StockDocumentStatus.Submitted,
+                FromWarehouseID = bucket.WarehouseId,
+                OrderID = order.OrderID,
+                Note = $"Auto pick for order {order.OrderNumber}",
+                RequestedByMemberID = memberId,
+                SubmittedAt = DateTime.UtcNow,
+                CreatedAt = DateTime.UtcNow,
+            };
+            foreach (var l in bucket.Lines)
+            {
+                doc.StockDocumentLines.Add(new StockDocumentLine
+                {
+                    ProductVariantID = l.ProductVariantID,
+                    Quantity = l.Quantity,
+                    UnitCost = l.UnitCost,
+                    UnitCostUsd = StockCost.ToUsd(l.UnitCost, usdToLocal),
+                    Note = l.Note,
+                    ReturnCondition = 0,
+                });
+            }
+            _context.StockDocuments.Add(doc);
+            AddHistory(_context, doc, 0, (byte)StockDocumentStatus.Submitted, $"Created from order {order.OrderNumber}", memberId);
+            first ??= doc;
         }
 
-        _context.StockDocuments.Add(doc);
-        AddHistory(_context, doc, 0, (byte)StockDocumentStatus.Submitted, $"Created from order {order.OrderNumber}", memberId);
         await _context.SaveChangesAsync(ct);
-        return (true, null, doc);
+        return (true, null, first);
     }
 
     public async Task<(bool Success, string? Error)> PostOutboundForOrderAsync(int orderId, int? memberId, CancellationToken ct = default)
@@ -715,30 +764,33 @@ public class StockDocumentService : IStockDocumentService
         if (!ensure.Success) return (false, ensure.Error);
         if (ensure.Doc is null) return (true, null);
 
-        var doc = ensure.Doc;
-        if (doc.Status == (byte)StockDocumentStatus.Posted)
-            return (true, null);
-
-        if (doc.Status == (byte)StockDocumentStatus.Draft)
+        var docs = await ListActiveOutboundsForOrderAsync(orderId, ct);
+        if (docs.Count == 0) return (true, null);
+        foreach (var doc in docs)
         {
-            var submit = await SubmitAsync(doc.StockDocumentID, memberId, ct);
-            if (!submit.Success) return submit;
-            doc = (await GetByIdAsync(doc.StockDocumentID, ct))!;
+            if (doc.Status == (byte)StockDocumentStatus.Posted)
+                continue;
+            if (doc.Status == (byte)StockDocumentStatus.Draft)
+            {
+                var submit = await SubmitAsync(doc.StockDocumentID, memberId, ct);
+                if (!submit.Success) return submit;
+            }
+            var current = await _context.StockDocuments.AsNoTracking()
+                .FirstOrDefaultAsync(d => d.StockDocumentID == doc.StockDocumentID, ct);
+            if (current is null) return (false, "Outbound document not found.");
+            if (current.Status == (byte)StockDocumentStatus.Submitted)
+            {
+                var approve = await ApproveAsync(current.StockDocumentID, memberId, ct);
+                if (!approve.Success) return approve;
+                current = await _context.StockDocuments.AsNoTracking()
+                    .FirstAsync(d => d.StockDocumentID == doc.StockDocumentID, ct);
+            }
+            if (current.Status == (byte)StockDocumentStatus.Posted)
+                continue;
+            var post = await PostAsync(current.StockDocumentID, memberId, ct);
+            if (!post.Success) return post;
         }
-
-        if (doc.Status == (byte)StockDocumentStatus.Submitted)
-        {
-            var approve = await ApproveAsync(doc.StockDocumentID, memberId, ct);
-            if (!approve.Success) return approve;
-        }
-
-        var current = await _context.StockDocuments.AsNoTracking()
-            .FirstOrDefaultAsync(d => d.StockDocumentID == doc.StockDocumentID, ct);
-        if (current is null) return (false, "Outbound document not found.");
-        if (current.Status == (byte)StockDocumentStatus.Posted)
-            return (true, null);
-
-        return await PostAsync(current.StockDocumentID, memberId, ct);
+        return (true, null);
     }
 
     public async Task<(bool CanShip, string? Error)> CanShipOrderAsync(int orderId, CancellationToken ct = default)
@@ -754,23 +806,16 @@ public class StockDocumentService : IStockDocumentService
         if (!await WebsiteHasWarehouseAsync(order.WebsiteID, ct))
             return (true, null);
 
-        var outbound = await GetOutboundForOrderAsync(orderId, ct);
-        if (outbound is { Status: (byte)StockDocumentStatus.Posted })
+        var outbounds = await ListActiveOutboundsForOrderAsync(orderId, ct);
+        if (outbounds.Count > 0 && outbounds.All(d => d.Status == (byte)StockDocumentStatus.Posted))
             return (true, null);
 
-        var fromWh = outbound?.FromWarehouseID ?? await DefaultWarehouseId(_context, order.WebsiteID, ct);
-        var physical = BuildPhysicalLines(order);
+        var usdToLocal = await SiteFx.UsdToLocalAsync(_context, order.WebsiteID, ct);
+        var physical = BuildPhysicalLines(order, usdToLocal);
         foreach (var line in physical)
         {
-            var available = await _warehouses.GetAvailableAsync(fromWh, line.ProductVariantID, ct);
-            // Reserved for this order still counts as available for this ship.
-            var reservedHere = await _context.WarehouseStocks.AsNoTracking()
-                .Where(s => s.WarehouseID == fromWh && s.ProductVariantID == line.ProductVariantID)
-                .Select(s => s.QuantityReserved)
-                .FirstOrDefaultAsync(ct);
-            // Available already excludes reserved; units reserved for open orders including this one
-            // sit in QuantityReserved. On-hand must cover required qty.
-            var onHand = available + reservedHere;
+            // On-hand in every active warehouse. Reserved units are still on the shelf until the pick posts.
+            var onHand = await _warehouses.SumOnHandForVariantAsync(order.WebsiteID, line.ProductVariantID, ct);
             if (onHand < line.Quantity)
             {
                 var sku = await _context.ProductVariants.AsNoTracking()
@@ -807,11 +852,12 @@ public class StockDocumentService : IStockDocumentService
         if (open is not null)
             return (false, "This order already has an open return.", open);
 
-        var physical = lines is { Count: > 0 } ? lines.Where(l => l.Quantity > 0).ToList() : BuildPhysicalLines(order);
+        var usdToLocal = await SiteFx.UsdToLocalAsync(_context, order.WebsiteID, ct);
+        var physical = lines is { Count: > 0 } ? lines.Where(l => l.Quantity > 0).ToList() : BuildPhysicalLines(order, usdToLocal);
         if (physical.Count == 0)
             return (false, "No physical lines to return.", null);
 
-        var allowed = BuildPhysicalLines(order).ToDictionary(l => l.ProductVariantID, l => l.Quantity);
+        var allowed = BuildPhysicalLines(order, usdToLocal).ToDictionary(l => l.ProductVariantID, l => l.Quantity);
         foreach (var line in physical)
         {
             if (!allowed.TryGetValue(line.ProductVariantID, out var maxQty))
@@ -819,7 +865,14 @@ public class StockDocumentService : IStockDocumentService
             if (line.Quantity > maxQty)
                 return (false, $"Return qty for variant {line.ProductVariantID} cannot exceed ordered qty ({maxQty}).", null);
             if (line.UnitCost == 0)
-                line.UnitCost = order.OrderItems.Where(i => i.ProductVariantID == line.ProductVariantID).Select(i => i.UnitCostUsd).FirstOrDefault();
+            {
+                var item = order.OrderItems.FirstOrDefault(i => i.ProductVariantID == line.ProductVariantID);
+                line.UnitCost = item is null
+                    ? 0
+                    : item.UnitCost > 0
+                        ? item.UnitCost
+                        : StockCost.Round(item.UnitCostUsd * (usdToLocal > 0 ? usdToLocal : 1m));
+            }
         }
 
         await _warehouses.EnsureDefaultAsync(order.WebsiteID, ct);
@@ -849,7 +902,7 @@ public class StockDocumentService : IStockDocumentService
                 ProductVariantID = l.ProductVariantID,
                 Quantity = l.Quantity,
                 UnitCost = l.UnitCost,
-                UnitCostUsd = l.UnitCost,
+                UnitCostUsd = StockCost.ToUsd(l.UnitCost, usdToLocal),
                 Note = l.Note,
                 ReturnCondition = cond,
                 HealthGrade = l.HealthGrade,
@@ -925,8 +978,9 @@ public class StockDocumentService : IStockDocumentService
         }
 
         // Only create return stock when goods left the warehouse or inventory (post-pay fulfill).
-        var outbound = await GetOutboundForOrderAsync(orderId, ct);
-        var stockLeftWarehouse = outbound is { Status: (byte)StockDocumentStatus.Posted };
+        var outbounds = await ListActiveOutboundsForOrderAsync(orderId, ct);
+        var outbound = outbounds.FirstOrDefault();
+        var stockLeftWarehouse = outbounds.Any(d => d.Status == (byte)StockDocumentStatus.Posted);
         var nonWmsFulfill =
             !await WebsiteHasWarehouseAsync(order.WebsiteID, ct)
             && order.Status is (byte)OrderStatus.Shipped or (byte)OrderStatus.Completed or (byte)OrderStatus.Refunded
@@ -954,7 +1008,8 @@ public class StockDocumentService : IStockDocumentService
                 return (true, null, null);
         }
 
-        var physical = BuildPhysicalLines(order);
+        var usdToLocal = await SiteFx.UsdToLocalAsync(_context, order.WebsiteID, ct);
+        var physical = BuildPhysicalLines(order, usdToLocal);
         if (physical.Count == 0)
             return (true, null, null);
 
@@ -994,7 +1049,7 @@ public class StockDocumentService : IStockDocumentService
                 ProductVariantID = l.ProductVariantID,
                 Quantity = l.Quantity,
                 UnitCost = l.UnitCost,
-                UnitCostUsd = l.UnitCost,
+                UnitCostUsd = StockCost.ToUsd(l.UnitCost, usdToLocal),
                 Note = l.Note,
                 ReturnCondition = (byte)StockItemCondition.New,
                 HealthGrade = 0,
@@ -1073,7 +1128,7 @@ public class StockDocumentService : IStockDocumentService
         }).ToList();
     }
 
-    private static List<StockDocumentLineRequest> BuildPhysicalLines(Order order) =>
+    private static List<StockDocumentLineRequest> BuildPhysicalLines(Order order, decimal usdToLocal) =>
         order.OrderItems
             .Where(i => i.ProductVariantID is int)
             .Where(i =>
@@ -1087,11 +1142,233 @@ public class StockDocumentService : IStockDocumentService
             {
                 ProductVariantID = g.Key,
                 Quantity = g.Sum(x => x.Quantity),
-                UnitCost = g.Max(x => x.UnitCostUsd),
-                Note = g.First().SkuSnapshot,
+                UnitCost = g.Max(x => x.UnitCost > 0
+                    ? x.UnitCost
+                    : StockCost.Round(x.UnitCostUsd * (usdToLocal > 0 ? usdToLocal : 1m))),
+                Note = string.IsNullOrWhiteSpace(g.First().ProductVariant?.Barcode)
+                    ? g.First().SkuSnapshot
+                    : $"{g.First().SkuSnapshot} · {g.First().ProductVariant!.Barcode}",
             })
             .Where(l => l.Quantity > 0)
             .ToList();
+
+    private sealed class OutboundBucket
+    {
+        public int WarehouseId { get; init; }
+        public List<StockDocumentLineRequest> Lines { get; } = new();
+    }
+
+    /// <summary>One outbound per source warehouse. Checkout holds win. Otherwise on-hand, default warehouse first.</summary>
+    private async Task<List<OutboundBucket>> AllocateOutboundAsync(
+        AppDbContext context, Order order, IReadOnlyList<StockDocumentLineRequest> physical, CancellationToken ct)
+    {
+        var holds = await context.OrderWarehouseReservations.AsNoTracking()
+            .Where(r => r.OrderID == order.OrderID && r.Quantity > 0)
+            .ToListAsync(ct);
+        var warehouses = await context.Warehouses.AsNoTracking()
+            .Where(w => w.WebsiteID == order.WebsiteID && w.IsActive)
+            .OrderByDescending(w => w.IsDefault)
+            .ThenBy(w => w.WarehouseID)
+            .Select(w => w.WarehouseID)
+            .ToListAsync(ct);
+        if (warehouses.Count == 0)
+            warehouses = [await DefaultWarehouseId(context, order.WebsiteID, ct)];
+
+        var byWarehouse = new Dictionary<int, OutboundBucket>();
+        foreach (var line in physical)
+        {
+            var left = line.Quantity;
+            if (holds.Count > 0)
+            {
+                foreach (var hold in holds.Where(h => h.ProductVariantID == line.ProductVariantID && h.Quantity > 0)
+                             .OrderBy(h => warehouses.IndexOf(h.WarehouseID)))
+                {
+                    if (left <= 0) break;
+                    var take = Math.Min(left, hold.Quantity);
+                    AddSlice(byWarehouse, hold.WarehouseID, line, take);
+                    left -= take;
+                }
+            }
+            else
+            {
+                foreach (var warehouseId in warehouses)
+                {
+                    if (left <= 0) break;
+                    var onHand = await context.WarehouseStocks.AsNoTracking()
+                        .Where(s => s.WarehouseID == warehouseId && s.ProductVariantID == line.ProductVariantID)
+                        .Select(s => (int?)s.QuantityOnHand)
+                        .FirstOrDefaultAsync(ct) ?? 0;
+                    if (onHand <= 0) continue;
+                    var take = Math.Min(left, onHand);
+                    AddSlice(byWarehouse, warehouseId, line, take);
+                    left -= take;
+                }
+            }
+            if (left > 0)
+                AddSlice(byWarehouse, warehouses[0], line, left);
+        }
+
+        return warehouses
+            .Where(byWarehouse.ContainsKey)
+            .Select(id => byWarehouse[id])
+            .ToList();
+    }
+
+    private static void AddSlice(Dictionary<int, OutboundBucket> buckets, int warehouseId, StockDocumentLineRequest source, int qty)
+    {
+        if (qty <= 0) return;
+        if (!buckets.TryGetValue(warehouseId, out var bucket))
+        {
+            bucket = new OutboundBucket { WarehouseId = warehouseId };
+            buckets[warehouseId] = bucket;
+        }
+        var existing = bucket.Lines.FirstOrDefault(l => l.ProductVariantID == source.ProductVariantID);
+        if (existing is null)
+        {
+            bucket.Lines.Add(new StockDocumentLineRequest
+            {
+                ProductVariantID = source.ProductVariantID,
+                Quantity = qty,
+                UnitCost = source.UnitCost,
+                Note = source.Note,
+            });
+        }
+        else existing.Quantity += qty;
+    }
+
+    private async Task AlignOwnListingAsync(AppDbContext context, int websiteId, int variantId, CancellationToken ct)
+    {
+        var onHand = await context.WarehouseStocks.AsNoTracking()
+            .Where(s => s.Warehouse.WebsiteID == websiteId && s.Warehouse.IsActive && s.ProductVariantID == variantId)
+            .SumAsync(s => (int?)s.QuantityOnHand, ct) ?? 0;
+
+        var listings = await context.VendorProducts
+            .Include(vp => vp.Vendor)
+            .Where(vp => vp.WebsiteID == websiteId && vp.ProductVariantID == variantId && vp.StockQuantity >= 0)
+            .ToListAsync(ct);
+        var own = listings.Where(vp => vp.Vendor.VendorType != (byte)VendorType.Site).ToList();
+        if (own.Count == 1)
+        {
+            var row = own[0];
+            row.StockQuantity = Math.Max(onHand, row.QuantityReserved);
+        }
+
+        await RepriceMarginedAsync(context, websiteId, variantId, ct);
+        await context.SaveChangesAsync(ct);
+    }
+
+    private async Task RepriceMarginedAsync(AppDbContext context, int websiteId, int variantId, CancellationToken ct)
+    {
+        var avg = await context.InventoryItems.AsNoTracking()
+            .Where(i => i.WebsiteID == websiteId && i.ProductVariantID == variantId)
+            .Select(i => i.AvgCost)
+            .FirstOrDefaultAsync(ct);
+        var rate = await SiteFx.UsdToLocalAsync(context, websiteId, ct);
+
+        var listings = await context.VendorProducts
+            .Include(vp => vp.Vendor)
+            .Where(vp => vp.WebsiteID == websiteId && vp.ProductVariantID == variantId)
+            .ToListAsync(ct);
+        foreach (var listing in listings)
+        {
+            if (listing.Vendor.VendorType == (byte)VendorType.Site) continue;
+            if (!SellMargin.IsConfigured(listing.MarginAmount, listing.MarginPercent)) continue;
+            var cost = listing.PurchaseCost > 0 ? listing.PurchaseCost : avg;
+            if (cost <= 0) continue;
+            listing.ReferencePrice = SellMargin.Price(cost, listing.MarginAmount, listing.MarginPercent);
+            listing.OverridePriceLocal = null;
+            listing.OverridePrice = null;
+            var usd = StockCost.ToUsd(listing.ReferencePrice, rate);
+            if (usd > 0) listing.ReferencePriceUsd = usd;
+        }
+
+        var variant = await context.ProductVariants
+            .FirstOrDefaultAsync(v => v.ProductVariantID == variantId, ct);
+        if (variant is not null && SellMargin.IsConfigured(variant.MarginAmount, variant.MarginPercent))
+        {
+            var cost = variant.PurchaseCost > 0 ? variant.PurchaseCost : avg;
+            if (cost > 0)
+            {
+                variant.ReferencePrice = SellMargin.Price(cost, variant.MarginAmount, variant.MarginPercent);
+                var usd = StockCost.ToUsd(variant.ReferencePrice, rate);
+                if (usd > 0) variant.ReferencePriceUsd = usd;
+            }
+        }
+    }
+
+    private async Task PostStockBooksAsync(AppDbContext context, StockDocument doc, StockDocumentType type, int? memberId, CancellationToken ct)
+    {
+        if (type is not (StockDocumentType.Inbound or StockDocumentType.Adjustment or StockDocumentType.Count))
+            return;
+
+        decimal receipt = 0, increase = 0, decrease = 0;
+        foreach (var line in doc.StockDocumentLines)
+        {
+            if (line.UnitCost <= 0 || line.Quantity == 0) continue;
+            var value = Math.Abs(line.Quantity) * line.UnitCost;
+            if (type == StockDocumentType.Inbound)
+                receipt += value;
+            else if (line.Quantity > 0)
+                increase += value;
+            else
+                decrease += value;
+        }
+
+        var currency = await SiteFx.CurrencyCodeAsync(context, doc.WebsiteID, ct);
+        var rate = await SiteFx.UsdToLocalAsync(context, doc.WebsiteID, ct);
+        if (receipt > 0)
+        {
+            await _ledger.PostStockValueAsync(
+                doc.WebsiteID, doc.StockDocumentID, receipt, StockCost.ToUsd(receipt, rate), currency,
+                FinancialTransactionTypes.InventoryReceipt, $"Inventory receipt {doc.DocumentNumber}", memberId, ct);
+            if (doc.SupplierID is int supplierId)
+                await OpenSupplierSettlementAsync(context, doc, supplierId, receipt, StockCost.ToUsd(receipt, rate), currency, memberId, ct);
+        }
+        if (increase > 0)
+            await _ledger.PostStockValueAsync(
+                doc.WebsiteID, doc.StockDocumentID, increase, StockCost.ToUsd(increase, rate), currency,
+                FinancialTransactionTypes.InventoryIncrease, $"Inventory increase {doc.DocumentNumber}", memberId, ct);
+        if (decrease > 0)
+            await _ledger.PostStockValueAsync(
+                doc.WebsiteID, doc.StockDocumentID, decrease, StockCost.ToUsd(decrease, rate), currency,
+                FinancialTransactionTypes.InventoryDecrease, $"Inventory decrease {doc.DocumentNumber}", memberId, ct);
+    }
+
+    private async Task OpenSupplierSettlementAsync(
+        AppDbContext context, StockDocument doc, int supplierId, decimal amount, decimal amountUsd, string currency, int? memberId, CancellationToken ct)
+    {
+        var marker = $"STOCK:{doc.StockDocumentID}";
+        if (await context.Settlements.AnyAsync(s => s.WebsiteID == doc.WebsiteID && s.Note != null && s.Note.Contains(marker), ct))
+            return;
+        if (!await context.Currencies.AnyAsync(c => c.CurrencyCode == currency, ct))
+            return;
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        context.Settlements.Add(new Settlement
+        {
+            WebsiteID = doc.WebsiteID,
+            TargetType = (byte)SettlementTargetType.Supplier,
+            SupplierID = supplierId,
+            PeriodFrom = today,
+            PeriodTo = today,
+            NetAmount = amount,
+            TaxAmount = 0,
+            TotalAmount = amount,
+            CurrencyCode = currency,
+            SourceCurrencyCode = currency,
+            SourceNetAmount = amount,
+            SourceTaxAmount = 0,
+            SourceTotalAmount = amount,
+            BridgeUsdAmount = amountUsd,
+            ExchangeRateToUsd = amountUsd > 0 ? StockCost.Round(amount / amountUsd) : null,
+            ExchangeRateUsdToSettle = amountUsd > 0 ? StockCost.Round(amount / amountUsd) : null,
+            Status = (byte)SettlementStatus.Open,
+            Note = $"Warehouse receipt {doc.DocumentNumber} {marker}",
+            CreatedByMemberID = memberId,
+            CreatedAt = DateTime.UtcNow,
+        });
+        await context.SaveChangesAsync(ct);
+    }
 
     private async Task<int> DefaultWarehouseId(AppDbContext _context, int websiteId, CancellationToken ct)
     {

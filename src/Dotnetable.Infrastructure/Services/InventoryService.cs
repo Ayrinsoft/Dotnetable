@@ -186,21 +186,22 @@ public class InventoryService : IInventoryService
             decimal? unitCostLocal = unitCost;
             if (unitCost is decimal cost)
             {
-                unitCostUsd = rate == 0 ? cost : cost / rate;
+                unitCostUsd = rate <= 0 ? 0 : Math.Round(cost / rate, 4, MidpointRounding.AwayFromZero);
                 if (delta > 0)
                 {
-                    var prevLocal = item.AvgCost > 0 ? item.AvgCost : item.AvgCostUsd * rate;
+                    var prevLocal = item.AvgCost > 0 ? item.AvgCost : (rate > 0 ? item.AvgCostUsd * rate : item.AvgCost);
                     item.AvgCost = item.QuantityOnHand + delta > 0
                         ? ((prevLocal * item.QuantityOnHand) + (cost * delta)) / (item.QuantityOnHand + delta)
                         : cost;
-                    item.AvgCostUsd = rate == 0 ? item.AvgCost : item.AvgCost / rate;
+                    if (rate > 0)
+                        item.AvgCostUsd = Math.Round(item.AvgCost / rate, 4, MidpointRounding.AwayFromZero);
                 }
             }
 
             item.QuantityOnHand += delta;
 
-            var movementCost = unitCostLocal ?? (item.AvgCost > 0 ? item.AvgCost : item.AvgCostUsd * rate);
-            var movementCostUsd = unitCostUsd ?? (item.AvgCostUsd > 0 ? item.AvgCostUsd : (rate == 0 ? movementCost : movementCost / rate));
+            var movementCost = unitCostLocal ?? (item.AvgCost > 0 ? item.AvgCost : (rate > 0 ? item.AvgCostUsd * rate : 0));
+            var movementCostUsd = unitCostUsd ?? (rate <= 0 ? 0 : (item.AvgCostUsd > 0 ? item.AvgCostUsd : Math.Round(movementCost / rate, 4, MidpointRounding.AwayFromZero)));
 
             _context.StockMovements.Add(new StockMovement
             {
@@ -416,7 +417,14 @@ public class InventoryService : IInventoryService
         }
         catch (InvalidOperationException)
         {
-            return ("USD", 1m);
+            await using var ctx = await _contextFactory.CreateDbContextAsync(ct);
+            var code = await ctx.Websites.AsNoTracking()
+                .Where(w => w.WebsiteID == websiteId)
+                .Select(w => w.DefaultCurrencyCode)
+                .FirstOrDefaultAsync(ct);
+            if (string.IsNullOrWhiteSpace(code) || code.Equals("USD", StringComparison.OrdinalIgnoreCase))
+                return ("USD", 1m);
+            return (code.Trim().ToUpperInvariant(), 0m);
         }
     }
 

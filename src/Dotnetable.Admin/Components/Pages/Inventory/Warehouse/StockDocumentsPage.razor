@@ -69,6 +69,7 @@
                 <thead>
                     <tr>
                         <th>@L["variant", "Variant"]</th>
+                        <th>@L["variants.barcode", "Barcode"]</th>
                         @if (_doc.DocumentType == (byte)StockDocumentType.Count)
                         {
                             <th>@L["warehouse.book_qty", "Book"]</th>
@@ -92,6 +93,7 @@
                     {
                         <tr>
                             <td>@l.ProductVariant?.Sku — @l.ProductVariant?.Product?.Title</td>
+                            <td>@(string.IsNullOrWhiteSpace(l.ProductVariant?.Barcode) ? "—" : l.ProductVariant!.Barcode)</td>
                             @if (_doc.DocumentType == (byte)StockDocumentType.Count)
                             {
                                 <td>@l.BookQuantity</td>

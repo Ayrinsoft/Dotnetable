@@ -30,6 +30,12 @@ public static class FinancialTransactionTypes
     public const string InventoryCogs = "InventoryCogs";
     /// <summary>GL reverse of <see cref="InventoryCogs"/> when a return is posted sellable (Dr Inventory · Cr COGS).</summary>
     public const string InventoryCogsReversal = "InventoryCogsReversal";
+    /// <summary>Goods received. Dr inventory, Cr accounts payable. Not a vendor-settlement expense.</summary>
+    public const string InventoryReceipt = "InventoryReceipt";
+    /// <summary>Stock count or adjustment that increases warehouse value. Dr inventory, Cr other income.</summary>
+    public const string InventoryIncrease = "InventoryIncrease";
+    /// <summary>Stock count or adjustment that decreases warehouse value. Dr COGS, Cr inventory.</summary>
+    public const string InventoryDecrease = "InventoryDecrease";
     public const string VendorSettlement = "VendorSettlement";
     /// <summary>Unpaid vendor accrual dropped because the order was cancelled or refunded. Dr accounts payable, Cr vendor settlements.</summary>
     public const string VendorSettlementReversal = "VendorSettlementReversal";

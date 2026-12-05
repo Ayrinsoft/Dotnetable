@@ -212,4 +212,70 @@ public class WarehouseService : IWarehouseService
             .Where(s => s.Warehouse.WebsiteID == websiteId && s.ProductVariantID == productVariantId)
             .SumAsync(s => (int?)s.QuantityOnHand, ct) ?? 0;
     }
+
+    public async Task<IReadOnlyList<WarehouseReserveSlice>?> ReserveAcrossAsync(
+        int websiteId, int productVariantId, int qty, CancellationToken ct = default)
+    {
+        if (qty <= 0) return Array.Empty<WarehouseReserveSlice>();
+
+        await using var _lease = await DbLease.OpenAsync(_contextFactory, ct);
+        var _context = _lease.Context;
+
+        var warehouses = await _context.Warehouses.AsNoTracking()
+            .Where(w => w.WebsiteID == websiteId && w.IsActive)
+            .OrderByDescending(w => w.IsDefault)
+            .ThenBy(w => w.WarehouseID)
+            .Select(w => w.WarehouseID)
+            .ToListAsync(ct);
+        if (warehouses.Count == 0) return Array.Empty<WarehouseReserveSlice>();
+
+        var stocks = await _context.WarehouseStocks
+            .Where(s => s.ProductVariantID == productVariantId && warehouses.Contains(s.WarehouseID))
+            .ToListAsync(ct);
+
+        var plan = new List<WarehouseReserveSlice>();
+        var left = qty;
+        foreach (var warehouseId in warehouses)
+        {
+            if (left <= 0) break;
+            var stock = stocks.FirstOrDefault(s => s.WarehouseID == warehouseId);
+            var available = stock is null ? 0 : stock.QuantityOnHand - stock.QuantityReserved;
+            if (available <= 0) continue;
+            var take = Math.Min(left, available);
+            plan.Add(new WarehouseReserveSlice(warehouseId, take));
+            left -= take;
+        }
+        if (left > 0) return null;
+
+        foreach (var slice in plan)
+        {
+            var stock = stocks.First(s => s.WarehouseID == slice.WarehouseId);
+            stock.QuantityReserved += slice.Quantity;
+        }
+        await _context.SaveChangesAsync(ct);
+        return plan;
+    }
+
+    public async Task<bool> ReleaseOrderHoldsAsync(int orderId, CancellationToken ct = default)
+    {
+        await using var _lease = await DbLease.OpenAsync(_contextFactory, ct);
+        var _context = _lease.Context;
+
+        var rows = await _context.OrderWarehouseReservations
+            .Where(r => r.OrderID == orderId)
+            .ToListAsync(ct);
+        if (rows.Count == 0) return false;
+
+        foreach (var row in rows)
+        {
+            var stock = await _context.WarehouseStocks
+                .FirstOrDefaultAsync(s => s.WarehouseID == row.WarehouseID && s.ProductVariantID == row.ProductVariantID, ct);
+            if (stock is not null)
+                stock.QuantityReserved = Math.Max(0, stock.QuantityReserved - row.Quantity);
+        }
+
+        _context.OrderWarehouseReservations.RemoveRange(rows);
+        await _context.SaveChangesAsync(ct);
+        return true;
+    }
 }

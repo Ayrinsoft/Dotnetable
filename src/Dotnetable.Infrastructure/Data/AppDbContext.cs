@@ -184,6 +184,8 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<Order> Orders { get; set; }
 
+    public virtual DbSet<OrderWarehouseReservation> OrderWarehouseReservations { get; set; }
+
     public virtual DbSet<FinancialLedgerEntry> FinancialLedgerEntries { get; set; }
 
     public virtual DbSet<Warehouse> Warehouses { get; set; }
@@ -3620,6 +3622,9 @@ public partial class AppDbContext : DbContext
             entity.HasIndex(e => e.WebsiteID, "IX_ProductVariants_WebsiteID");
 
             entity.Property(e => e.Barcode).HasMaxLength(100);
+            entity.Property(e => e.PurchaseCost).HasColumnType("decimal(18, 4)").HasDefaultValue(0m);
+            entity.Property(e => e.MarginAmount).HasColumnType("decimal(18, 4)").HasDefaultValue(0m);
+            entity.Property(e => e.MarginPercent).HasColumnType("decimal(18, 4)").HasDefaultValue(0m);
             entity.Property(e => e.CompareAtPrice).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.CompareAtPriceUsd).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.CreatedAt).HasColumnType("datetime");
@@ -3887,6 +3892,28 @@ public partial class AppDbContext : DbContext
                 .HasForeignKey(d => d.SettlementID)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_SettlementPaymentAllocations_Settlements");
+        });
+
+        modelBuilder.Entity<OrderWarehouseReservation>(entity =>
+        {
+            entity.HasIndex(e => new { e.OrderID, e.WarehouseID, e.ProductVariantID }, "UQ_OrderWarehouseReservations_Order_Warehouse_Variant").IsUnique();
+            entity.HasIndex(e => e.WarehouseID, "IX_OrderWarehouseReservations_WarehouseID");
+            entity.HasIndex(e => e.ProductVariantID, "IX_OrderWarehouseReservations_ProductVariantID");
+
+            entity.HasOne(d => d.Order).WithMany()
+                .HasForeignKey(d => d.OrderID)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_OrderWarehouseReservations_Orders");
+
+            entity.HasOne(d => d.Warehouse).WithMany()
+                .HasForeignKey(d => d.WarehouseID)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_OrderWarehouseReservations_Warehouses");
+
+            entity.HasOne(d => d.ProductVariant).WithMany()
+                .HasForeignKey(d => d.ProductVariantID)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_OrderWarehouseReservations_ProductVariants");
         });
 
         modelBuilder.Entity<ShippingMethod>(entity =>
@@ -4405,6 +4432,9 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.OverridePriceLocal).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.ReferencePrice).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.ReferencePriceUsd).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.PurchaseCost).HasColumnType("decimal(18, 4)").HasDefaultValue(0m);
+            entity.Property(e => e.MarginAmount).HasColumnType("decimal(18, 4)").HasDefaultValue(0m);
+            entity.Property(e => e.MarginPercent).HasColumnType("decimal(18, 4)").HasDefaultValue(0m);
             entity.Property(e => e.ItemCondition).HasDefaultValue((byte)1);
             entity.Property(e => e.HealthGrade).HasDefaultValue((byte)0);
 

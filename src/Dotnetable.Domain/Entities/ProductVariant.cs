@@ -36,6 +36,15 @@ public partial class ProductVariant
 
     public string? Barcode { get; set; }
 
+    /// <summary>Purchase cost in the website currency. Used with <see cref="MarginAmount"/> and <see cref="MarginPercent"/>.</summary>
+    public decimal PurchaseCost { get; set; }
+
+    /// <summary>Fixed profit added after the percent. 10,000 on a 1,000,000 cost.</summary>
+    public decimal MarginAmount { get; set; }
+
+    /// <summary>Profit percent of the purchase cost. 1.5 means 1.5 percent of the cost, not of cost plus the fixed amount.</summary>
+    public decimal MarginPercent { get; set; }
+
     public bool IsActive { get; set; }
 
     public DateTime CreatedAt { get; set; }

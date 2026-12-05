@@ -67,8 +67,14 @@ public interface IStockDocumentService
     /// <summary>True when website has at least one active warehouse (WMS path for orders).</summary>
     Task<bool> WebsiteHasWarehouseAsync(int websiteId, CancellationToken ct = default);
 
-    /// <summary>Active (non-cancelled) outbound document linked to an order, if any.</summary>
+    /// <summary>Active (non-cancelled) outbound document linked to an order, if any. The latest when several warehouses were picked.</summary>
     Task<StockDocument?> GetOutboundForOrderAsync(int orderId, CancellationToken ct = default);
+
+    /// <summary>Every non-cancelled outbound for the order, default warehouse first.</summary>
+    Task<IReadOnlyList<StockDocument>> ListActiveOutboundsForOrderAsync(int orderId, CancellationToken ct = default);
+
+    /// <summary>Cancels every outbound that has not been posted.</summary>
+    Task CancelOpenOutboundsForOrderAsync(int orderId, int? memberId, string? note, CancellationToken ct = default);
 
     /// <summary>Active return document linked to an order, if any.</summary>
     Task<StockDocument?> GetReturnForOrderAsync(int orderId, CancellationToken ct = default);

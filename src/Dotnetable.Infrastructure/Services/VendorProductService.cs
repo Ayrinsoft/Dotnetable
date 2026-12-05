@@ -1,6 +1,7 @@
 using Dotnetable.Application;
 using Dotnetable.Application.Catalog;
 using Dotnetable.Application.DTOs;
+using Dotnetable.Application.Financial;
 using Dotnetable.Application.Interfaces;
 using Dotnetable.Domain.Entities;
 using Dotnetable.Domain.Enums;
@@ -106,6 +107,9 @@ public class VendorProductService : IVendorProductService
         AvailableQuantity = IVendorProductService.Available(vp),
         DeliveryDays = vp.DeliveryDays,
         IsActive = vp.IsActive,
+        PurchaseCost = vp.PurchaseCost,
+        MarginAmount = vp.MarginAmount,
+        MarginPercent = vp.MarginPercent,
     };
 
     public async Task<List<VendorVariantPickDto>> SearchEligibleVariantsAsync(
@@ -289,6 +293,29 @@ public class VendorProductService : IVendorProductService
         entity.DeliveryDays = model.DeliveryDays < 0 ? 0 : model.DeliveryDays;
         entity.IsActive = model.IsActive;
         entity.WebsiteID = vendor.WebsiteID;
+        entity.PurchaseCost = model.PurchaseCost < 0 ? 0 : model.PurchaseCost;
+        entity.MarginAmount = model.MarginAmount;
+        entity.MarginPercent = model.MarginPercent;
+        if (SellMargin.IsConfigured(entity.MarginAmount, entity.MarginPercent))
+        {
+            var cost = entity.PurchaseCost;
+            if (cost <= 0)
+            {
+                cost = await _context.InventoryItems.AsNoTracking()
+                    .Where(i => i.WebsiteID == entity.WebsiteID && i.ProductVariantID == entity.ProductVariantID)
+                    .Select(i => i.AvgCost)
+                    .FirstOrDefaultAsync(ct);
+            }
+            if (cost > 0)
+            {
+                entity.ReferencePrice = SellMargin.Price(cost, entity.MarginAmount, entity.MarginPercent);
+                entity.OverridePriceLocal = null;
+                entity.OverridePrice = null;
+                var rate = await SiteFx.UsdToLocalAsync(_context, entity.WebsiteID, ct);
+                var usd = StockCost.ToUsd(entity.ReferencePrice, rate);
+                if (usd > 0) entity.ReferencePriceUsd = usd;
+            }
+        }
 
         await _context.SaveChangesAsync(ct);
         // Inventory total for the host variant = sum of store listing stocks.

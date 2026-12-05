@@ -5252,6 +5252,38 @@ namespace Dotnetable.Migrations.PostgreSql.Migrations
                     b.ToTable("OrderStatusHistories");
                 });
 
+            modelBuilder.Entity("Dotnetable.Domain.Entities.OrderWarehouseReservation", b =>
+                {
+                    b.Property<int>("OrderWarehouseReservationID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("OrderWarehouseReservationID"));
+
+                    b.Property<int>("OrderID")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ProductVariantID")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WarehouseID")
+                        .HasColumnType("integer");
+
+                    b.HasKey("OrderWarehouseReservationID");
+
+                    b.HasIndex(new[] { "ProductVariantID" }, "IX_OrderWarehouseReservations_ProductVariantID");
+
+                    b.HasIndex(new[] { "WarehouseID" }, "IX_OrderWarehouseReservations_WarehouseID");
+
+                    b.HasIndex(new[] { "OrderID", "WarehouseID", "ProductVariantID" }, "UQ_OrderWarehouseReservations_Order_Warehouse_Variant")
+                        .IsUnique();
+
+                    b.ToTable("OrderWarehouseReservations");
+                });
+
             modelBuilder.Entity("Dotnetable.Domain.Entities.OrgUnit", b =>
                 {
                     b.Property<int>("OrgUnitID")
@@ -7024,11 +7056,26 @@ namespace Dotnetable.Migrations.PostgreSql.Migrations
                     b.Property<bool>("IsDefault")
                         .HasColumnType("boolean");
 
+                    b.Property<decimal>("MarginAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(18, 4)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<decimal>("MarginPercent")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(18, 4)")
+                        .HasDefaultValue(0m);
+
                     b.Property<decimal?>("OverridePrice")
                         .HasColumnType("decimal(18, 4)");
 
                     b.Property<int>("ProductID")
                         .HasColumnType("integer");
+
+                    b.Property<decimal>("PurchaseCost")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(18, 4)")
+                        .HasDefaultValue(0m);
 
                     b.Property<decimal>("ReferencePrice")
                         .HasColumnType("decimal(18, 4)");
@@ -9715,6 +9762,16 @@ namespace Dotnetable.Migrations.PostgreSql.Migrations
                         .HasColumnType("smallint")
                         .HasDefaultValue((byte)1);
 
+                    b.Property<decimal>("MarginAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(18, 4)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<decimal>("MarginPercent")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(18, 4)")
+                        .HasDefaultValue(0m);
+
                     b.Property<decimal?>("OverridePrice")
                         .HasColumnType("decimal(18, 4)");
 
@@ -9723,6 +9780,11 @@ namespace Dotnetable.Migrations.PostgreSql.Migrations
 
                     b.Property<int>("ProductVariantID")
                         .HasColumnType("integer");
+
+                    b.Property<decimal>("PurchaseCost")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(18, 4)")
+                        .HasDefaultValue(0m);
 
                     b.Property<int>("QuantityReserved")
                         .HasColumnType("integer");
@@ -13232,6 +13294,33 @@ namespace Dotnetable.Migrations.PostgreSql.Migrations
                     b.Navigation("CreatedByMember");
 
                     b.Navigation("Order");
+                });
+
+            modelBuilder.Entity("Dotnetable.Domain.Entities.OrderWarehouseReservation", b =>
+                {
+                    b.HasOne("Dotnetable.Domain.Entities.Order", "Order")
+                        .WithMany()
+                        .HasForeignKey("OrderID")
+                        .IsRequired()
+                        .HasConstraintName("FK_OrderWarehouseReservations_Orders");
+
+                    b.HasOne("Dotnetable.Domain.Entities.ProductVariant", "ProductVariant")
+                        .WithMany()
+                        .HasForeignKey("ProductVariantID")
+                        .IsRequired()
+                        .HasConstraintName("FK_OrderWarehouseReservations_ProductVariants");
+
+                    b.HasOne("Dotnetable.Domain.Entities.Warehouse", "Warehouse")
+                        .WithMany()
+                        .HasForeignKey("WarehouseID")
+                        .IsRequired()
+                        .HasConstraintName("FK_OrderWarehouseReservations_Warehouses");
+
+                    b.Navigation("Order");
+
+                    b.Navigation("ProductVariant");
+
+                    b.Navigation("Warehouse");
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.OrgUnit", b =>

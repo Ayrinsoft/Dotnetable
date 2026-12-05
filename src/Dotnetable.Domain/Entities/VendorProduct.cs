@@ -44,6 +44,15 @@ public partial class VendorProduct
     /// <summary><see cref="Enums.StockHealthGrade"/> — required for non-new listings (0 only for New).</summary>
     public byte HealthGrade { get; set; }
 
+    /// <summary>Purchase cost in the host website currency. The customer price uses this when a margin is set.</summary>
+    public decimal PurchaseCost { get; set; }
+
+    /// <summary>Fixed profit added on top of the percent of <see cref="PurchaseCost"/>.</summary>
+    public decimal MarginAmount { get; set; }
+
+    /// <summary>Percent of <see cref="PurchaseCost"/>. 1.5 on 1,000,000 plus a fixed 10,000 sells at 1,025,000.</summary>
+    public decimal MarginPercent { get; set; }
+
     public virtual ICollection<CartItem> CartItems { get; set; } = new List<CartItem>();
 
     public virtual ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();

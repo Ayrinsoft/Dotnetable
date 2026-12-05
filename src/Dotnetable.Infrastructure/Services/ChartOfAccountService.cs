@@ -101,6 +101,9 @@ public class ChartOfAccountService : IChartOfAccountService
         Map(FinancialTransactionTypes.ProductCost, FinancialFlow.Component, GlAccount.Cogs, GlAccount.AccountsPayable);
         Map(FinancialTransactionTypes.InventoryCogs, FinancialFlow.Component, GlAccount.Cogs, GlAccount.Inventory);
         Map(FinancialTransactionTypes.InventoryCogsReversal, FinancialFlow.Component, GlAccount.Inventory, GlAccount.Cogs);
+        Map(FinancialTransactionTypes.InventoryReceipt, FinancialFlow.Component, GlAccount.Inventory, GlAccount.AccountsPayable);
+        Map(FinancialTransactionTypes.InventoryIncrease, FinancialFlow.Component, GlAccount.Inventory, GlAccount.OtherIncome);
+        Map(FinancialTransactionTypes.InventoryDecrease, FinancialFlow.Component, GlAccount.Cogs, GlAccount.Inventory);
         Map(FinancialTransactionTypes.OrderLineProfit, FinancialFlow.Component, GlAccount.AccountsReceivable, GlAccount.Sales);
         Map(FinancialTransactionTypes.OrderTax, FinancialFlow.Component, GlAccount.AccountsReceivable, GlAccount.VatPayable);
         Map(FinancialTransactionTypes.OrderDiscount, FinancialFlow.Component, GlAccount.RefundsAndDiscounts, GlAccount.AccountsReceivable);

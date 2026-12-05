@@ -1,5 +1,6 @@
 using Dotnetable.Application.DTOs;
 using Dotnetable.Application.Email;
+using Dotnetable.Application.Financial;
 using Dotnetable.Application.Interfaces;
 using Dotnetable.Application.Messaging;
 using Dotnetable.Domain.Entities;
@@ -239,7 +240,8 @@ public class OrderService : IOrderService
                 var variant = item.ProductVariant;
                 var unitPriceUsd = unitUsdByItem[item.CartItemID];
                 var sourceWebsiteId = variant.Product.WebsiteID;
-                var unitCostUsd = variant.InventoryItems.FirstOrDefault(i => i.WebsiteID == sourceWebsiteId)?.AvgCostUsd ?? 0;
+                var inventory = variant.InventoryItems.FirstOrDefault(i => i.WebsiteID == sourceWebsiteId);
+                var (unitCost, unitCostUsd) = StockCost.FromInventory(inventory?.AvgCost ?? 0, inventory?.AvgCostUsd ?? 0, rate);
 
                 var unitLocal = unitPriceUsd * rate;
                 _context.OrderItems.Add(new OrderItem
@@ -258,7 +260,7 @@ public class OrderService : IOrderService
                     UnitPrice = unitLocal,
                     UnitPriceUsd = unitPriceUsd,
                     UnitCostUsd = unitCostUsd,
-                    UnitCost = rate > 0 ? Math.Round(unitCostUsd * rate, 4, MidpointRounding.AwayFromZero) : unitCostUsd,
+                    UnitCost = unitCost,
                     CatalogUnitPrice = unitLocal,
                     UnitMarkup = 0,
                     DiscountAmount = 0,
@@ -292,20 +294,27 @@ public class OrderService : IOrderService
                         return new CheckoutResult(false, $"Insufficient stock for {item.ProductVariant.Product.Title}.", null, null);
                     }
 
-                    // WMS sites: also reserve warehouse bins at checkout (not only listings / inventory book).
+                    // WMS sites: reserve every active warehouse, default first. A second warehouse can fill the order.
                     if (!isCrossSite)
                     {
-                        var whId = await _warehouses.GetDefaultWarehouseIdAsync(websiteId, ct);
-                        if (whId is int warehouseId)
+                        var slices = await _warehouses.ReserveAcrossAsync(websiteId, variant.ProductVariantID, item.Quantity, ct);
+                        if (slices is null)
                         {
-                            if (!await _warehouses.ReserveAsync(warehouseId, variant.ProductVariantID, item.Quantity, ct))
+                            await _inventory.ReleaseReservationAsync(reserveSiteId, variant.ProductVariantID, item.Quantity, ct);
+                            await _vendorProducts.ReleaseReservationAsync(vp.VendorProductID, item.Quantity, ct);
+                            if (tx is not null) await tx.RollbackAsync(ct);
+                            return new CheckoutResult(false,
+                                $"Insufficient warehouse stock for {item.ProductVariant.Product.Title}.", null, null);
+                        }
+                        foreach (var slice in slices)
+                        {
+                            _context.OrderWarehouseReservations.Add(new OrderWarehouseReservation
                             {
-                                await _inventory.ReleaseReservationAsync(reserveSiteId, variant.ProductVariantID, item.Quantity, ct);
-                                await _vendorProducts.ReleaseReservationAsync(vp.VendorProductID, item.Quantity, ct);
-                                if (tx is not null) await tx.RollbackAsync(ct);
-                                return new CheckoutResult(false,
-                                    $"Insufficient warehouse stock for {item.ProductVariant.Product.Title}.", null, null);
-                            }
+                                OrderID = order.OrderID,
+                                WarehouseID = slice.WarehouseId,
+                                ProductVariantID = variant.ProductVariantID,
+                                Quantity = slice.Quantity,
+                            });
                         }
                     }
                 }
@@ -578,7 +587,8 @@ public class OrderService : IOrderService
         {
             if (fromStatus is OrderStatus.PendingPayment)
             {
-                var whId = await _warehouses.GetDefaultWarehouseIdAsync(order.WebsiteID, ct);
+                var releasedHolds = await _warehouses.ReleaseOrderHoldsAsync(order.OrderID, ct);
+                var whId = releasedHolds ? (int?)null : await _warehouses.GetDefaultWarehouseIdAsync(order.WebsiteID, ct);
                 foreach (var item in order.OrderItems)
                 {
                     if (item.ProductVariantID is null)
@@ -601,16 +611,29 @@ public class OrderService : IOrderService
             {
                 // Unposted pick: release warehouse reservation held since checkout.
                 // Posted outbound is only reached via Refunded (Cancel is blocked above).
-                var outbound = await _stockDocs.GetOutboundForOrderAsync(orderId, ct);
-                if (outbound is null || outbound.Status is not (byte)StockDocumentStatus.Posted)
+                var outbounds = await _stockDocs.ListActiveOutboundsForOrderAsync(orderId, ct);
+                if (outbounds.Count == 0 || outbounds.Any(d => d.Status != (byte)StockDocumentStatus.Posted))
                 {
-                    var whId = await _warehouses.GetDefaultWarehouseIdAsync(order.WebsiteID, ct);
-                    if (whId is int warehouseId)
+                    var releasedHolds = await _warehouses.ReleaseOrderHoldsAsync(order.OrderID, ct);
+                    if (!releasedHolds)
+                    {
+                        var whId = await _warehouses.GetDefaultWarehouseIdAsync(order.WebsiteID, ct);
+                        if (whId is int warehouseId)
+                        {
+                            foreach (var item in order.OrderItems)
+                            {
+                                if (item.ProductVariantID is null || item.VendorProductID is null) continue;
+                                await _warehouses.ReleaseReservationAsync(warehouseId, item.ProductVariantID.Value, item.Quantity, ct);
+                                var stockSite = ResolveStockSite(item, order);
+                                await _inventory.ReleaseReservationAsync(stockSite, item.ProductVariantID.Value, item.Quantity, ct);
+                            }
+                        }
+                    }
+                    else
                     {
                         foreach (var item in order.OrderItems)
                         {
                             if (item.ProductVariantID is null || item.VendorProductID is null) continue;
-                            await _warehouses.ReleaseReservationAsync(warehouseId, item.ProductVariantID.Value, item.Quantity, ct);
                             var stockSite = ResolveStockSite(item, order);
                             await _inventory.ReleaseReservationAsync(stockSite, item.ProductVariantID.Value, item.Quantity, ct);
                         }
@@ -618,19 +641,10 @@ public class OrderService : IOrderService
                 }
             }
 
-            // Cancel unposted WMS outbound pick for this order (posted stock reversed via Return doc on refund).
+            // Cancel unposted WMS outbound picks (one per warehouse). Posted stock is reversed via a return.
             try
             {
-                var outbound = await _stockDocs.GetOutboundForOrderAsync(orderId, ct);
-                if (outbound is not null
-                    && outbound.Status is not (
-                        (byte)StockDocumentStatus.Posted
-                        or (byte)StockDocumentStatus.Cancelled
-                        or (byte)StockDocumentStatus.Rejected))
-                {
-                    await _stockDocs.CancelAsync(outbound.StockDocumentID, memberId,
-                        $"Order {(OrderStatus)newStatus}", ct);
-                }
+                await _stockDocs.CancelOpenOutboundsForOrderAsync(orderId, memberId, $"Order {(OrderStatus)newStatus}", ct);
             }
             catch (Exception ex)
             {
@@ -979,6 +993,7 @@ public class OrderService : IOrderService
         string Title,
         string Sku,
         int SourceWebsiteId,
+        decimal UnitCost,
         decimal UnitCostUsd,
         bool TrackStock);
 
@@ -1126,11 +1141,10 @@ public class OrderService : IOrderService
                     ? variant.Product.Title
                     : $"{variant.Product.Title} — {variant.Title}";
                 var sourceWebsiteId = variant.Product.WebsiteID;
-                var unitCostUsd = variant.InventoryItems.FirstOrDefault(i => i.WebsiteID == sourceWebsiteId)?.AvgCostUsd ?? 0;
-
+                var inventory = variant.InventoryItems.FirstOrDefault(i => i.WebsiteID == sourceWebsiteId);
                 prepared.Add(new AdminPreparedLine(
                     line, variant, vp, catalogLocal, line.ChargedUnitPrice,
-                    title, variant.Sku, sourceWebsiteId, unitCostUsd,
+                    title, variant.Sku, sourceWebsiteId, inventory?.AvgCost ?? 0, inventory?.AvgCostUsd ?? 0,
                     TrackStock: vp is not null));
             }
             else
@@ -1145,7 +1159,7 @@ public class OrderService : IOrderService
 
                 prepared.Add(new AdminPreparedLine(
                     line, null, null, catalogLocal, line.ChargedUnitPrice,
-                    title, sku, request.WebsiteId, 0, TrackStock: false));
+                    title, sku, request.WebsiteId, 0, 0, TrackStock: false));
             }
         }
 
@@ -1287,8 +1301,8 @@ public class OrderService : IOrderService
                 Quantity = p.Req.Quantity,
                 UnitPrice = p.ChargedLocal,
                 UnitPriceUsd = chargedUsd,
-                UnitCostUsd = p.UnitCostUsd,
-                UnitCost = rate > 0 ? Math.Round(p.UnitCostUsd * rate, 4, MidpointRounding.AwayFromZero) : p.UnitCostUsd,
+                UnitCostUsd = StockCost.FromInventory(p.UnitCost, p.UnitCostUsd, rate).Usd,
+                UnitCost = StockCost.FromInventory(p.UnitCost, p.UnitCostUsd, rate).Local,
                 CatalogUnitPrice = p.CatalogLocal,
                 UnitMarkup = unitMarkup,
                 DiscountAmount = 0,
@@ -1320,14 +1334,23 @@ public class OrderService : IOrderService
 
                 if (!isCrossSite)
                 {
-                    var whId = await _warehouses.GetDefaultWarehouseIdAsync(request.WebsiteId, ct);
-                    if (whId is int warehouseId
-                        && !await _warehouses.ReserveAsync(warehouseId, p.Variant.ProductVariantID, p.Req.Quantity, ct))
+                    var slices = await _warehouses.ReserveAcrossAsync(request.WebsiteId, p.Variant.ProductVariantID, p.Req.Quantity, ct);
+                    if (slices is null)
                     {
                         await _inventory.ReleaseReservationAsync(reserveSiteId, p.Variant.ProductVariantID, p.Req.Quantity, ct);
                         await _vendorProducts.ReleaseReservationAsync(p.Vp.VendorProductID, p.Req.Quantity, ct);
                         if (tx is not null) await tx.RollbackAsync(ct);
                         return new AdminCreateOrderResult(false, $"Insufficient warehouse stock for {p.Title}.", null, null);
+                    }
+                    foreach (var slice in slices)
+                    {
+                        _context.OrderWarehouseReservations.Add(new OrderWarehouseReservation
+                        {
+                            OrderID = order.OrderID,
+                            WarehouseID = slice.WarehouseId,
+                            ProductVariantID = p.Variant.ProductVariantID,
+                            Quantity = slice.Quantity,
+                        });
                     }
                 }
             }

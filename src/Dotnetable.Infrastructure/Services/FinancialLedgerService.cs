@@ -585,6 +585,7 @@ public class FinancialLedgerService : IFinancialLedgerService
         try { await SyncProductCostJournalAsync(orderId, memberId, warehouseTakesOver: true, ct); }
         catch { /* the warehouse cost is the one that must post */ }
 
+        var usdToLocal = await SiteFx.UsdToLocalAsync(_context, order.WebsiteID, ct);
         decimal totalLocal = 0, totalUsd = 0;
         foreach (var item in order.OrderItems)
         {
@@ -592,7 +593,7 @@ public class FinancialLedgerService : IFinancialLedgerService
             var costUnit = ResolveCostLocal(item);
             if (costUnit <= 0) continue;
             totalLocal += costUnit * qty;
-            totalUsd += (item.UnitCostUsd > 0 ? item.UnitCostUsd : costUnit) * qty;
+            totalUsd += StockCost.TrustedUsd(costUnit, item.UnitCostUsd, usdToLocal) * qty;
         }
         if (totalLocal <= 0) return;
 
@@ -641,13 +642,14 @@ public class FinancialLedgerService : IFinancialLedgerService
             .ToListAsync(ct);
         if (lines.Count == 0) return;
 
+        var usdToLocal = await SiteFx.UsdToLocalAsync(_context, order.WebsiteID, ct);
         decimal totalLocal = 0, totalUsd = 0;
         foreach (var line in lines)
         {
             var qty = Math.Abs(line.Quantity);
             if (qty <= 0) continue;
             totalLocal += line.UnitCost * qty;
-            totalUsd += (line.UnitCostUsd > 0 ? line.UnitCostUsd : line.UnitCost) * qty;
+            totalUsd += StockCost.TrustedUsd(line.UnitCost, line.UnitCostUsd, usdToLocal) * qty;
         }
         if (totalLocal <= 0)
         {
@@ -659,7 +661,7 @@ public class FinancialLedgerService : IFinancialLedgerService
                 var costUnit = ResolveCostLocal(item);
                 if (costUnit <= 0) continue;
                 totalLocal += costUnit * qty;
-                totalUsd += (item.UnitCostUsd > 0 ? item.UnitCostUsd : costUnit) * qty;
+                totalUsd += StockCost.TrustedUsd(costUnit, item.UnitCostUsd, usdToLocal) * qty;
             }
         }
         if (totalLocal <= 0) return;
@@ -680,6 +682,40 @@ public class FinancialLedgerService : IFinancialLedgerService
             OrderId = orderId,
             WebsiteClientId = order.WebsiteClientID,
             EventGroupId = groupId,
+            MemberId = memberId,
+            MetaJson = $"{{\"sourceKey\":\"{sourceKey}\",\"stockDocumentId\":{stockDocumentId}}}",
+        }, ct);
+    }
+
+    public async Task PostStockValueAsync(
+        int websiteId, int stockDocumentId, decimal amount, decimal amountUsd, string currencyCode,
+        string transactionType, string title, int? memberId, CancellationToken ct = default)
+    {
+        if (amount <= 0 || stockDocumentId <= 0 || string.IsNullOrWhiteSpace(transactionType)) return;
+
+        await using var _lease = await DbLease.OpenAsync(_contextFactory, ct);
+        var _context = _lease.Context;
+
+        var sourceKey = $"{transactionType}:{stockDocumentId}";
+        if (await _context.FinancialLedgerEntries.AnyAsync(
+                e => e.WebsiteID == websiteId && e.IsCurrent
+                     && e.TransactionType == transactionType
+                     && e.MetaJson != null && e.MetaJson.Contains(sourceKey), ct))
+            return;
+
+        await PostAsync(new PostFinancialEntryRequest
+        {
+            WebsiteId = websiteId,
+            TransactionType = transactionType,
+            Flow = FinancialFlow.Component,
+            Amount = amount,
+            AmountUsd = Math.Round(amountUsd, 4),
+            CurrencyCode = string.IsNullOrWhiteSpace(currencyCode) ? "USD" : currencyCode,
+            Title = title,
+            Description = sourceKey,
+            ReportToTax = true,
+            VendorVisible = false,
+            EventGroupId = Guid.NewGuid(),
             MemberId = memberId,
             MetaJson = $"{{\"sourceKey\":\"{sourceKey}\",\"stockDocumentId\":{stockDocumentId}}}",
         }, ct);

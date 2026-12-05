@@ -25,6 +25,12 @@ public sealed class VendorProductListItemDto
     public int AvailableQuantity { get; init; }
     public int DeliveryDays { get; init; }
     public bool IsActive { get; init; }
+    /// <summary>Purchase cost in the site currency. Zero means use the warehouse average when a margin is set.</summary>
+    public decimal PurchaseCost { get; init; }
+    /// <summary>Fixed profit added after the percent of the purchase cost.</summary>
+    public decimal MarginAmount { get; init; }
+    /// <summary>Percent of the purchase cost. 1.5 with cost 1,000,000 and fixed 10,000 sells at 1,025,000.</summary>
+    public decimal MarginPercent { get; init; }
 }
 
 /// <summary>Pick-list row for adding a vendor listing (searchable product + variant).</summary>

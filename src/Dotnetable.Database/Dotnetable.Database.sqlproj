@@ -128,6 +128,7 @@
     <Build Include="PaymentGateways.sql" />
     <Build Include="OrderStatusHistories.sql" />
     <Build Include="Orders.sql" />
+    <Build Include="OrderWarehouseReservations.sql" />
     <Build Include="FinancialLedgerEntries.sql" />
     <Build Include="PayrollLines.sql" />
     <Build Include="PayrollRuns.sql" />
