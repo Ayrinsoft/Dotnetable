@@ -1,0 +1,243 @@
+@page "/finance/contracts"
+@attribute [Authorize(Policy = RoleKeys.ContractsView)]
+@using Dotnetable.Application.Contracts
+@inject IAgencyContractService Contracts
+@inject IWebsiteService WebsiteService
+@inject AuthenticationStateProvider AuthState
+@inject NavigationManager Nav
+@inject IPageLocalizer L
+
+<DNPageTitle Title=@L["contracts", "Contracts"] />
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4 flex-wrap gap-2">
+    <MudStack Spacing="0">
+        <MudText Typo="Typo.h5" Class="fw-bold">@L["contracts", "Contracts"]</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">
+            @if (_isMaster)
+            {
+                @L["contracts.subtitle.agency", "Website build, care, hosting, domain, and other contracts. Cost and profit stay on website 1."]
+            }
+            else
+            {
+                @L["contracts.subtitle.client", "What this website is billed, what is paid, and what is still due."]
+            }
+        </MudText>
+    </MudStack>
+    @if (_isMaster)
+    {
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                   Href="@NewHref">
+            @L["contracts.new", "New contract"]
+        </MudButton>
+    }
+</MudStack>
+
+<MudPaper Elevation="0" Class="app-card rounded-lg pa-4 mb-4">
+    <MudGrid Spacing="2">
+        @if (_isMaster)
+        {
+            <MudItem xs="12" md="3">
+                <MudSelect T="int?" Value="_websiteId" ValueChanged="OnWebsiteChanged" Label="@L["website", "Website"]"
+                           Variant="Variant.Outlined" Dense="true" Clearable="true">
+                    @foreach (var w in _websites.Where(w => w.WebsiteID != AppConstants.MasterWebsiteId))
+                    {
+                        <MudSelectItem T="int?" Value="@((int?)w.WebsiteID)">@w.TradeName</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+        }
+        <MudItem xs="12" md="2">
+            <MudSelect T="byte?" @bind-Value="_kind" Label="@L["contracts.kind", "Type"]" Variant="Variant.Outlined" Dense="true" Clearable="true">
+                @foreach (var kind in AgencyContractText.Kinds)
+                {
+                    <MudSelectItem T="byte?" Value="@((byte?)kind.Value)">@L[KindKey(kind.Value), kind.Name]</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" md="2">
+            <MudSelect T="byte?" @bind-Value="_status" Label="@L["status", "Status"]" Variant="Variant.Outlined" Dense="true" Clearable="true">
+                <MudSelectItem T="byte?" Value="@((byte?)AgencyContractStatus.Draft)">@L["contracts.status.draft", "Draft"]</MudSelectItem>
+                <MudSelectItem T="byte?" Value="@((byte?)AgencyContractStatus.Active)">@L["contracts.status.active", "Active"]</MudSelectItem>
+                <MudSelectItem T="byte?" Value="@((byte?)AgencyContractStatus.Completed)">@L["contracts.status.completed", "Completed"]</MudSelectItem>
+                <MudSelectItem T="byte?" Value="@((byte?)AgencyContractStatus.Cancelled)">@L["contracts.status.cancelled", "Cancelled"]</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" md="2">
+            <MudSelect T="string" @bind-Value="_attention" Label="@L["contracts.attention", "Attention"]" Variant="Variant.Outlined" Dense="true" Clearable="true">
+                <MudSelectItem T="string" Value="@("due")">@L["contracts.attention.due", "Payment within 7 days"]</MudSelectItem>
+                <MudSelectItem T="string" Value="@("overdue")">@L["contracts.attention.overdue", "Payment overdue"]</MudSelectItem>
+                <MudSelectItem T="string" Value="@("ending")">@L["contracts.attention.ending", "Ending within 30 days"]</MudSelectItem>
+                <MudSelectItem T="string" Value="@("expired")">@L["contracts.attention.expired", "Term ended"]</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" md="3">
+            <MudTextField @bind-Value="_search" Label="@L["search", "Search"]" Variant="Variant.Outlined" Dense="true"
+                          Immediate="false" OnBlur="ReloadAsync" OnKeyDown="OnSearchKey" />
+        </MudItem>
+    </MudGrid>
+    <MudButton Class="mt-3" Variant="Variant.Outlined" Color="Color.Primary" OnClick="ReloadAsync">@L["search", "Search"]</MudButton>
+</MudPaper>
+
+@if (_totals.Count > 0)
+{
+    <MudGrid Spacing="2" Class="mb-4">
+        @foreach (var total in _totals)
+        {
+            <MudItem xs="12" md="4">
+                <MudPaper Elevation="0" Class="app-card rounded-lg pa-4">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">@total.Currency</MudText>
+                    <MudText Typo="Typo.body2">@L["contracts.billed", "Billed"]: @total.Billed.ToString("0.##")</MudText>
+                    <MudText Typo="Typo.body2">@L["contracts.paid", "Paid"]: @total.Paid.ToString("0.##")</MudText>
+                    <MudText Typo="Typo.body2">@L["contracts.remaining", "Remaining"]: @total.Remaining.ToString("0.##")</MudText>
+                    @if (_isMaster)
+                    {
+                        <MudText Typo="Typo.body2">@L["contracts.profit", "Profit"]: @total.Profit.ToString("0.##")</MudText>
+                    }
+                </MudPaper>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+<MudPaper Elevation="0" Class="app-card rounded-lg pa-4">
+    @if (_loading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-3" />
+    }
+    @if (_items.Count == 0 && !_loading)
+    {
+        <MudText Color="Color.Secondary">@L["contracts.empty", "No contracts yet."]</MudText>
+    }
+    else if (_items.Count > 0)
+    {
+        <MudSimpleTable Hover="true" Dense="true" Elevation="0">
+            <thead>
+                <tr>
+                    <th>@L["contracts.number", "Number"]</th>
+                    @if (_isMaster)
+                    {
+                        <th>@L["website", "Website"]</th>
+                    }
+                    <th>@L["contracts.kind", "Type"]</th>
+                    <th>@L["title", "Title"]</th>
+                    <th>@L["contracts.term", "Term"]</th>
+                    <th class="text-end">@L["contracts.billed", "Billed"]</th>
+                    <th class="text-end">@L["contracts.paid", "Paid"]</th>
+                    <th class="text-end">@L["contracts.remaining", "Remaining"]</th>
+                    @if (_isMaster)
+                    {
+                        <th class="text-end">@L["contracts.cost", "Our cost"]</th>
+                        <th class="text-end">@L["contracts.profit", "Profit"]</th>
+                    }
+                    <th>@L["contracts.next_due", "Next due"]</th>
+                    <th>@L["status", "Status"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in _items)
+                {
+                    <tr style="cursor:pointer" @onclick="@(() => Nav.NavigateTo($"/finance/contracts/{row.AgencyContractID}"))">
+                        <td>@row.ContractNumber</td>
+                        @if (_isMaster)
+                        {
+                            <td>@row.ClientWebsiteName</td>
+                        }
+                        <td>@L[KindKey(row.Kind), AgencyContractText.KindName(row.Kind)]</td>
+                        <td>@row.Title</td>
+                        <td>@row.StartDate.ToString("yyyy-MM-dd") → @row.EndDate.ToString("yyyy-MM-dd")</td>
+                        <td class="text-end">@row.SaleAmount.ToString("0.##") @row.SaleCurrencyCode</td>
+                        <td class="text-end">@row.PaidAmount.ToString("0.##")</td>
+                        <td class="text-end">@row.RemainingAmount.ToString("0.##")</td>
+                        @if (_isMaster)
+                        {
+                            <td class="text-end">
+                                @row.CostAmount?.ToString("0.####") @row.CostCurrencyCode
+                                @if (row.CostCurrencyCode != row.SaleCurrencyCode)
+                                {
+                                    <div><MudText Typo="Typo.caption">@row.CostInSaleCurrency?.ToString("0.##") @row.SaleCurrencyCode</MudText></div>
+                                }
+                            </td>
+                            <td class="text-end">@row.ProfitAmount?.ToString("0.##") @row.SaleCurrencyCode</td>
+                        }
+                        <td>@(row.NextDueDate?.ToString("yyyy-MM-dd") ?? "—")</td>
+                        <td><MudChip T="string" Size="Size.Small" Color="@StatusColor(row.Status)">@L[StatusKey(row.Status), AgencyContractText.StatusName(row.Status)]</MudChip></td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+</MudPaper>
+
+@code {
+    private bool _loading = true;
+    private bool _isMaster;
+    private int _viewerWebsiteId;
+    private int? _websiteId;
+    private byte? _kind;
+    private byte? _status;
+    private string? _attention;
+    private string? _search;
+    private List<Website> _websites = new();
+    private List<AgencyContractListItem> _items = new();
+
+    private string NewHref => _websiteId is int id ? $"/finance/contracts/new?websiteId={id}" : "/finance/contracts/new";
+
+    private IReadOnlyList<CurrencyTotal> _totals = Array.Empty<CurrencyTotal>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await L.EnsureLoadedAsync();
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        _isMaster = user.HasClaim(AdminClaimTypes.Master, "true");
+        int.TryParse(user.FindFirst(AdminClaimTypes.WebsiteId)?.Value, out _viewerWebsiteId);
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Nav.Uri).Query);
+        if (query.TryGetValue("websiteId", out var raw) && int.TryParse(raw, out var siteId))
+            _websiteId = siteId;
+        if (_isMaster)
+            _websites = (await WebsiteService.GetAllAsync()).ToList();
+        await ReloadAsync();
+    }
+
+    private async Task OnWebsiteChanged(int? value)
+    {
+        _websiteId = value;
+        await ReloadAsync();
+    }
+
+    private async Task OnSearchKey(KeyboardEventArgs key)
+    {
+        if (key.Key == "Enter")
+            await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        _loading = true;
+        _items = (await Contracts.ListAsync(new AgencyContractFilter
+        {
+            ClientWebsiteID = _isMaster ? _websiteId : _viewerWebsiteId,
+            Kind = _kind,
+            Status = _status,
+            Attention = _attention,
+            Search = _search,
+        }, _viewerWebsiteId, _isMaster)).ToList();
+        _totals = _items
+            .GroupBy(i => i.SaleCurrencyCode)
+            .Select(g => new CurrencyTotal(g.Key, g.Sum(x => x.SaleAmount), g.Sum(x => x.PaidAmount), g.Sum(x => x.RemainingAmount), g.Sum(x => x.ProfitAmount ?? 0)))
+            .ToList();
+        _loading = false;
+    }
+
+    private static string KindKey(byte kind) => $"contracts.kind.{kind}";
+    private static string StatusKey(byte status) => $"contracts.status.{status}";
+
+    private static Color StatusColor(byte status) => (AgencyContractStatus)status switch
+    {
+        AgencyContractStatus.Active => Color.Success,
+        AgencyContractStatus.Completed => Color.Info,
+        AgencyContractStatus.Cancelled => Color.Default,
+        _ => Color.Warning,
+    };
+
+    private sealed record CurrencyTotal(string Currency, decimal Billed, decimal Paid, decimal Remaining, decimal Profit);
+}

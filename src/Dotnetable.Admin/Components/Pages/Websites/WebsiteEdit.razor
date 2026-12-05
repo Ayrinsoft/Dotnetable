@@ -506,6 +506,14 @@ else if (_website is not null)
                        Href="/websites">
                 @L["cancel", "Cancel"]
             </MudButton>
+            @if (!_isNew && Id != AppConstants.MasterWebsiteId)
+            {
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Description"
+                           Href="@($"/finance/contracts?websiteId={Id}")">
+                    @L["contracts", "Contracts"]
+                </MudButton>
+            }
         </MudStack>
     </MudForm>
 }
@@ -735,8 +743,10 @@ else if (_website is not null)
                 _website.RegisterDate = DateOnly.FromDateTime(DateTime.UtcNow);
                 _website.AuthCode = Guid.NewGuid();
                 _website.AllowAllIP = true;
-                await WebsiteService.CreateAsync(_website);
+                var created = await WebsiteService.CreateAsync(_website);
                 Snackbar.Add(L["website.created", "Website created successfully."], Severity.Success);
+                Nav.NavigateTo($"/finance/contracts/new?websiteId={created.WebsiteID}");
+                return;
             }
             else
             {

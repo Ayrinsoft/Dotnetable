@@ -33,6 +33,21 @@ public static class FinancialTransactionTypes
     public const string ReturnShipping = "ReturnShipping";
     /// <summary>Analytical site profit or loss of a completed customer return (not a second cash movement).</summary>
     public const string ReturnSiteImpact = "ReturnSiteImpact";
+
+    /// <summary>Agency contract billed to a client site. Dr accounts receivable, Cr agency contract income. Website 1 only.</summary>
+    public const string AgencyContractRevenue = "AgencyContractRevenue";
+
+    /// <summary>Agency supplier cost of a contract, in the sale currency. Dr contract cost, Cr accounts payable.</summary>
+    public const string AgencyContractCost = "AgencyContractCost";
+
+    /// <summary>Client installment received. Dr cash, Cr accounts receivable.</summary>
+    public const string AgencyContractReceipt = "AgencyContractReceipt";
+
+    /// <summary>Supplier cost paid. Dr accounts payable, Cr cash.</summary>
+    public const string AgencyContractCostPayment = "AgencyContractCostPayment";
+
+    /// <summary>Uncollected installment forgiven. Dr contract income, Cr accounts receivable.</summary>
+    public const string AgencyContractWaiver = "AgencyContractWaiver";
 }
 
 /// <summary>Values for <c>FinancialLedgerEntry.Flow</c>.</summary>

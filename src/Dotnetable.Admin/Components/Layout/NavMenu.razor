@@ -125,6 +125,14 @@
                         @L["website.profile", "Site profile"]
                     </MudNavLink>
                 </AuthorizeView>
+                @if (!NavSurface.Shows(AdminNavArea.Finance))
+                {
+                    <AuthorizeView Policy="@RoleKeys.ContractsView" Context="ctrSite">
+                        <MudNavLink Href="/finance/contracts" Icon="@Icons.Material.Filled.Description">
+                            @L["contracts", "Contracts"]
+                        </MudNavLink>
+                    </AuthorizeView>
+                }
                 <AuthorizeView Policy="@RoleKeys.WebsiteEdit" Context="ws">
                     <MudNavLink Href="/website/ips" Icon="@Icons.Material.Filled.Security">
                         @L["ip_whitelist", "IP Whitelist"]
@@ -444,6 +452,9 @@
                 <AuthorizeView Policy="@RoleKeys.WalletsView" Context="wal">
                     <MudNavLink Href="/wallets" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.AccountBalanceWallet">@L["wallets", "Customer wallets"]</MudNavLink>
                     <MudNavLink Href="/wallets/withdrawals" Icon="@Icons.Material.Filled.Outbound">@L["wallets.withdrawals", "Withdrawals"]</MudNavLink>
+                </AuthorizeView>
+                <AuthorizeView Policy="@RoleKeys.ContractsView" Context="ctr">
+                    <MudNavLink Href="/finance/contracts" Icon="@Icons.Material.Filled.Description">@L["contracts", "Contracts"]</MudNavLink>
                 </AuthorizeView>
                 <AuthorizeView Policy="@RoleKeys.SettlementsView" Context="stl">
                     <MudNavLink Href="/finance/ledger" Icon="@Icons.Material.Filled.AccountBalanceWallet">@L["ledger", "Financial ledger"]</MudNavLink>

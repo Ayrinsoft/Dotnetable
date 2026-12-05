@@ -94,6 +94,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<FileMediaBackfillService>();
         services.AddHostedService<SettingSecretBackfillService>();
         services.AddHostedService<Marketplace.MarketplaceSyncService>();
+        services.AddHostedService<AgencyContractReminderService>();
         services.AddScoped(typeof(IRepository<>), typeof(GenericRepository<>));
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<ILocalizationService, LocalizationService>();
@@ -191,6 +192,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IVatInvoiceService, VatInvoiceService>();
         services.AddScoped<ISettlementService, SettlementService>();
         services.AddScoped<IFinancialLedgerService, FinancialLedgerService>();
+        services.AddScoped<IAgencyContractService, AgencyContractService>();
         services.AddScoped<IChartOfAccountService, ChartOfAccountService>();
         services.AddScoped<IJournalService, JournalService>();
         services.AddScoped<IAccountingReportService, AccountingReportService>();

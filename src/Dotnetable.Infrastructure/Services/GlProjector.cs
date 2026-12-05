@@ -61,6 +61,9 @@ public class GlProjector : IGlProjector
         var refunds = Acc("5400");
         var vendorExp = Acc("5500");
         var ap = Acc("2100");
+        var ar = Acc("1300");
+        var contractIncome = Acc("4500");
+        var contractCostAcc = Acc("5700");
 
         if (cash == 0 || sales == 0)
         {
@@ -150,6 +153,37 @@ public class GlProjector : IGlProjector
         {
             lines.Add(Dr(opEx, returnShip, "Return shipping"));
             lines.Add(Cr(cash, returnShip, "Cash out return shipping"));
+        }
+
+        var contractRevenue = Sum(FinancialTransactionTypes.AgencyContractRevenue);
+        var contractCost = Sum(FinancialTransactionTypes.AgencyContractCost);
+        var contractReceipt = Sum(FinancialTransactionTypes.AgencyContractReceipt);
+        var contractCostPay = Sum(FinancialTransactionTypes.AgencyContractCostPayment);
+        var contractWaiver = Sum(FinancialTransactionTypes.AgencyContractWaiver);
+        if (contractRevenue > 0 && ar > 0 && contractIncome > 0)
+        {
+            lines.Add(Dr(ar, contractRevenue, "Agency contract receivable"));
+            lines.Add(Cr(contractIncome, contractRevenue, "Agency contract income"));
+        }
+        if (contractCost > 0 && contractCostAcc > 0 && ap > 0)
+        {
+            lines.Add(Dr(contractCostAcc, contractCost, "Agency contract cost"));
+            lines.Add(Cr(ap, contractCost, "Agency contract cost payable"));
+        }
+        if (contractReceipt > 0 && cash > 0 && ar > 0)
+        {
+            lines.Add(Dr(cash, contractReceipt, "Agency contract receipt"));
+            lines.Add(Cr(ar, contractReceipt, "Agency contract receivable"));
+        }
+        if (contractCostPay > 0 && ap > 0 && cash > 0)
+        {
+            lines.Add(Dr(ap, contractCostPay, "Agency contract cost paid"));
+            lines.Add(Cr(cash, contractCostPay, "Cash out agency contract cost"));
+        }
+        if (contractWaiver > 0 && contractIncome > 0 && ar > 0)
+        {
+            lines.Add(Dr(contractIncome, contractWaiver, "Agency contract waiver"));
+            lines.Add(Cr(ar, contractWaiver, "Agency contract receivable waived"));
         }
 
         lines = CollapseLines(lines);

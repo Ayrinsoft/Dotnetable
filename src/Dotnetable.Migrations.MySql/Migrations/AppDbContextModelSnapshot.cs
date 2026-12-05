@@ -65,7 +65,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_AdminNotifications_WebsiteID");
 
-                    b.ToTable("AdminNotifications");
+                    b.ToTable("AdminNotifications", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Advertisement", b =>
@@ -108,7 +108,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID", "Location" }, "IX_Advertisements_WebsiteID_Location");
 
-                    b.ToTable("Advertisements");
+                    b.ToTable("Advertisements", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.AdvertisementTranslation", b =>
@@ -141,7 +141,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "AdvertisementID", "LanguageCode" }, "IX_AdvertisementTranslations_AdvertisementID_LanguageCode")
                         .IsUnique();
 
-                    b.ToTable("AdvertisementTranslations");
+                    b.ToTable("AdvertisementTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.AttributeDefinition", b =>
@@ -192,7 +192,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_AttributeDefinitions_WebsiteID");
 
-                    b.ToTable("AttributeDefinitions");
+                    b.ToTable("AttributeDefinitions", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.AttributeDefinitionTranslation", b =>
@@ -224,7 +224,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "AttributeDefinitionID" }, "IX_AttributeDefinitionTranslations_AttributeDefinitionID");
 
-                    b.ToTable("AttributeDefinitionTranslations");
+                    b.ToTable("AttributeDefinitionTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.AttributeOption", b =>
@@ -254,7 +254,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "AttributeDefinitionID" }, "IX_AttributeOptions_AttributeDefinitionID");
 
-                    b.ToTable("AttributeOptions");
+                    b.ToTable("AttributeOptions", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.AttributeOptionTranslation", b =>
@@ -282,7 +282,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "AttributeOptionID" }, "IX_AttributeOptionTranslations_AttributeOptionID");
 
-                    b.ToTable("AttributeOptionTranslations");
+                    b.ToTable("AttributeOptionTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.AuthorProfile", b =>
@@ -371,7 +371,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WebsiteID", "Slug" }, "IX_AuthorProfiles_WebsiteID_Slug")
                         .IsUnique();
 
-                    b.ToTable("AuthorProfiles");
+                    b.ToTable("AuthorProfiles", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.AuthorProfileTranslation", b =>
@@ -410,7 +410,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "AuthorProfileID", "LanguageCode" }, "IX_AuthorProfileTranslations_AuthorProfileID_LanguageCode")
                         .IsUnique();
 
-                    b.ToTable("AuthorProfileTranslations");
+                    b.ToTable("AuthorProfileTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.AuthorResumeItem", b =>
@@ -472,7 +472,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "AuthorProfileID" }, "IX_AuthorResumeItems_AuthorProfileID");
 
-                    b.ToTable("AuthorResumeItems");
+                    b.ToTable("AuthorResumeItems", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.AuthorResumeItemTranslation", b =>
@@ -512,7 +512,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "AuthorResumeItemID", "LanguageCode" }, "IX_AuthorResumeItemTranslations_AuthorResumeItemID_LanguageCode")
                         .IsUnique();
 
-                    b.ToTable("AuthorResumeItemTranslations");
+                    b.ToTable("AuthorResumeItemTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.AuthorVisitCard", b =>
@@ -744,7 +744,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                         .IsUnique()
                         .HasFilter("[Slug] IS NOT NULL");
 
-                    b.ToTable("AuthorVisitCards");
+                    b.ToTable("AuthorVisitCards", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.AuthorVisitCardContact", b =>
@@ -802,7 +802,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "AuthorVisitCardID" }, "IX_AuthorVisitCardContacts_AuthorVisitCardID");
 
-                    b.ToTable("AuthorVisitCardContacts");
+                    b.ToTable("AuthorVisitCardContacts", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Bank", b =>
@@ -837,7 +837,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_Banks_WebsiteID");
 
-                    b.ToTable("Banks");
+                    b.ToTable("Banks", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.BankAccount", b =>
@@ -893,7 +893,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_BankAccounts_WebsiteID");
 
-                    b.ToTable("BankAccounts");
+                    b.ToTable("BankAccounts", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.BookingAppointment", b =>
@@ -955,7 +955,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_BookingAppointments_WebsiteID");
 
-                    b.ToTable("BookingAppointments");
+                    b.ToTable("BookingAppointments", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.BookingClosure", b =>
@@ -983,7 +983,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID", "Date" }, "IX_BookingClosures_WebsiteID_Date");
 
-                    b.ToTable("BookingClosures");
+                    b.ToTable("BookingClosures", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.BookingOffering", b =>
@@ -1030,7 +1030,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_BookingOfferings_WebsiteID");
 
-                    b.ToTable("BookingOfferings");
+                    b.ToTable("BookingOfferings", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.BookingProfile", b =>
@@ -1106,7 +1106,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WebsiteID" }, "UQ_BookingProfiles_WebsiteID")
                         .IsUnique();
 
-                    b.ToTable("BookingProfiles");
+                    b.ToTable("BookingProfiles", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.BookingResource", b =>
@@ -1156,7 +1156,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_BookingResources_WebsiteID");
 
-                    b.ToTable("BookingResources");
+                    b.ToTable("BookingResources", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Brand", b =>
@@ -1190,7 +1190,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_Brands_WebsiteID");
 
-                    b.ToTable("Brands");
+                    b.ToTable("Brands", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.BrandTranslation", b =>
@@ -1223,7 +1223,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "BrandID" }, "IX_BrandTranslations_BrandID");
 
-                    b.ToTable("BrandTranslations");
+                    b.ToTable("BrandTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Cart", b =>
@@ -1262,7 +1262,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_Carts_WebsiteID");
 
-                    b.ToTable("Carts");
+                    b.ToTable("Carts", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.CartItem", b =>
@@ -1296,7 +1296,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "CartID", "ProductVariantID", "VendorProductID" }, "UQ_CartItems_CartID_ProductVariantID_VendorProductID")
                         .IsUnique();
 
-                    b.ToTable("CartItems");
+                    b.ToTable("CartItems", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.CatalogRequest", b =>
@@ -1360,7 +1360,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID", "Status" }, "IX_CatalogRequests_WebsiteID_Status");
 
-                    b.ToTable("CatalogRequests");
+                    b.ToTable("CatalogRequests", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Category", b =>
@@ -1406,7 +1406,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_Categories_WebsiteID");
 
-                    b.ToTable("Categories");
+                    b.ToTable("Categories", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.CategoryTranslation", b =>
@@ -1443,7 +1443,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "CategoryID" }, "IX_CategoryTranslations_CategoryID");
 
-                    b.ToTable("CategoryTranslations");
+                    b.ToTable("CategoryTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ChartOfAccount", b =>
@@ -1493,7 +1493,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WebsiteID", "Code" }, "IX_ChartOfAccounts_Website_Code")
                         .IsUnique();
 
-                    b.ToTable("ChartOfAccounts");
+                    b.ToTable("ChartOfAccounts", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.City", b =>
@@ -1535,7 +1535,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "StateID" }, "IX_Cities_StateID");
 
-                    b.ToTable("Cities");
+                    b.ToTable("Cities", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.CityTranslation", b =>
@@ -1563,7 +1563,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "CityID" }, "IX_CityTranslations_CityID");
 
-                    b.ToTable("CityTranslations");
+                    b.ToTable("CityTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ClientBankAccount", b =>
@@ -1619,7 +1619,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_ClientBankAccounts_WebsiteID");
 
-                    b.ToTable("ClientBankAccounts");
+                    b.ToTable("ClientBankAccounts", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ClientReaction", b =>
@@ -1654,7 +1654,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID", "TargetType", "TargetID", "ReactionType" }, "IX_ClientReactions_WebsiteID_Target");
 
-                    b.ToTable("ClientReactions");
+                    b.ToTable("ClientReactions", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ClientWallet", b =>
@@ -1702,7 +1702,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WebsiteClientID", "CurrencyCode" }, "UQ_ClientWallets_Client_Currency")
                         .IsUnique();
 
-                    b.ToTable("ClientWallets");
+                    b.ToTable("ClientWallets", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ClientWalletTransaction", b =>
@@ -1757,7 +1757,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_ClientWalletTransactions_WebsiteID");
 
-                    b.ToTable("ClientWalletTransactions");
+                    b.ToTable("ClientWalletTransactions", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ClientWalletWithdrawal", b =>
@@ -1838,7 +1838,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_ClientWalletWithdrawals_WebsiteID");
 
-                    b.ToTable("ClientWalletWithdrawals");
+                    b.ToTable("ClientWalletWithdrawals", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ContactUsMessage", b =>
@@ -1893,7 +1893,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_ContactUsMessages_WebsiteID");
 
-                    b.ToTable("ContactUsMessages");
+                    b.ToTable("ContactUsMessages", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ContentComment", b =>
@@ -1978,7 +1978,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID", "Status" }, "IX_ContentComments_WebsiteID_Status");
 
-                    b.ToTable("ContentComments");
+                    b.ToTable("ContentComments", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ContentVersion", b =>
@@ -2021,7 +2021,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WebsiteID", "Name" }, "UQ_ContentVersions_Website_Name")
                         .IsUnique();
 
-                    b.ToTable("ContentVersions");
+                    b.ToTable("ContentVersions", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Country", b =>
@@ -2057,7 +2057,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasKey("CountryID");
 
-                    b.ToTable("Countries");
+                    b.ToTable("Countries", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.CountryTranslation", b =>
@@ -2085,7 +2085,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "CountryID" }, "IX_CountryTranslations_CountryID");
 
-                    b.ToTable("CountryTranslations");
+                    b.ToTable("CountryTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Coupon", b =>
@@ -2155,7 +2155,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WebsiteID", "Code" }, "UQ_Coupons_WebsiteID_Code")
                         .IsUnique();
 
-                    b.ToTable("Coupons");
+                    b.ToTable("Coupons", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.CouponRedemption", b =>
@@ -2192,7 +2192,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "OrderID" }, "UQ_CouponRedemptions_OrderID")
                         .IsUnique();
 
-                    b.ToTable("CouponRedemptions");
+                    b.ToTable("CouponRedemptions", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Currency", b =>
@@ -2221,7 +2221,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasKey("CurrencyCode");
 
-                    b.ToTable("Currencies");
+                    b.ToTable("Currencies", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.CurrencyRate", b =>
@@ -2255,7 +2255,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_CurrencyRates_WebsiteID");
 
-                    b.ToTable("CurrencyRates");
+                    b.ToTable("CurrencyRates", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.CustomerReturnRequest", b =>
@@ -2380,7 +2380,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID", "Status", "CreatedAt" }, "IX_CustomerReturnRequests_Website_Status");
 
-                    b.ToTable("CustomerReturnRequests");
+                    b.ToTable("CustomerReturnRequests", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.CustomerReturnRequestHistory", b =>
@@ -2417,7 +2417,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "CustomerReturnRequestID", "CreatedAt" }, "IX_CustomerReturnRequestHistories_Request");
 
-                    b.ToTable("CustomerReturnRequestHistories");
+                    b.ToTable("CustomerReturnRequestHistories", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.CustomerReturnRequestLine", b =>
@@ -2470,7 +2470,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "CustomerReturnRequestID" }, "IX_CustomerReturnRequestLines_Request");
 
-                    b.ToTable("CustomerReturnRequestLines");
+                    b.ToTable("CustomerReturnRequestLines", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.DigitalAccessLog", b =>
@@ -2512,7 +2512,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_DigitalAccessLogs_WebsiteID");
 
-                    b.ToTable("DigitalAccessLogs");
+                    b.ToTable("DigitalAccessLogs", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.EmailAccount", b =>
@@ -2569,7 +2569,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_EmailAccounts_WebsiteID");
 
-                    b.ToTable("EmailAccounts");
+                    b.ToTable("EmailAccounts", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.EmailSubscribe", b =>
@@ -2605,7 +2605,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_EmailSubscribes_WebsiteID");
 
-                    b.ToTable("EmailSubscribes");
+                    b.ToTable("EmailSubscribes", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.EmailTemplate", b =>
@@ -2648,7 +2648,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WebsiteID", "TemplateKey" }, "IX_EmailTemplates_WebsiteID_TemplateKey")
                         .IsUnique();
 
-                    b.ToTable("EmailTemplates");
+                    b.ToTable("EmailTemplates", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.EmailTemplateTranslation", b =>
@@ -2681,7 +2681,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "EmailTemplateID", "LanguageCode" }, "IX_EmailTemplateTranslations_EmailTemplateID_LanguageCode")
                         .IsUnique();
 
-                    b.ToTable("EmailTemplateTranslations");
+                    b.ToTable("EmailTemplateTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Employee", b =>
@@ -2747,7 +2747,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WebsiteID", "EmployeeCode" }, "IX_Employees_Website_Code")
                         .IsUnique();
 
-                    b.ToTable("Employees");
+                    b.ToTable("Employees", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.EmployeeContract", b =>
@@ -2804,7 +2804,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex("EmployeeID");
 
-                    b.ToTable("EmployeeContracts");
+                    b.ToTable("EmployeeContracts", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.FileFolder", b =>
@@ -2837,7 +2837,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_FileFolders_WebsiteID");
 
-                    b.ToTable("FileFolders");
+                    b.ToTable("FileFolders", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.FileRecord", b =>
@@ -2970,7 +2970,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteStorageSettingsID" }, "IX_FileRecords_WebsiteStorageSettingsID");
 
-                    b.ToTable("FileRecords");
+                    b.ToTable("FileRecords", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.FileRecordTag", b =>
@@ -2991,7 +2991,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "FileTagID" }, "IX_FileRecordTags_FileTagID");
 
-                    b.ToTable("FileRecordTags");
+                    b.ToTable("FileRecordTags", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.FileTag", b =>
@@ -3012,7 +3012,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_FileTags_WebsiteID");
 
-                    b.ToTable("FileTags");
+                    b.ToTable("FileTags", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.FinancialLedgerEntry", b =>
@@ -3147,7 +3147,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID", "OccurredDate", "IsCurrent" }, "IX_FinancialLedgerEntries_Website_Date");
 
-                    b.ToTable("FinancialLedgerEntries");
+                    b.ToTable("FinancialLedgerEntries", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.FiscalPeriod", b =>
@@ -3205,7 +3205,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID", "IsClosed", "PeriodFrom" }, "IX_FiscalPeriods_Website_Closed");
 
-                    b.ToTable("FiscalPeriods");
+                    b.ToTable("FiscalPeriods", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Form", b =>
@@ -3271,7 +3271,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_Forms_WebsiteID");
 
-                    b.ToTable("Forms");
+                    b.ToTable("Forms", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.FormField", b =>
@@ -3318,7 +3318,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "FormID" }, "IX_FormFields_FormID");
 
-                    b.ToTable("FormFields");
+                    b.ToTable("FormFields", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.FormFieldOption", b =>
@@ -3346,7 +3346,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "FormFieldID" }, "IX_FormFieldOptions_FormFieldID");
 
-                    b.ToTable("FormFieldOptions");
+                    b.ToTable("FormFieldOptions", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.FormResponse", b =>
@@ -3376,7 +3376,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteClientID" }, "IX_FormResponses_WebsiteClientID");
 
-                    b.ToTable("FormResponses");
+                    b.ToTable("FormResponses", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.FormResponseValue", b =>
@@ -3400,7 +3400,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "FormResponseID" }, "IX_FormResponseValues_FormResponseID");
 
-                    b.ToTable("FormResponseValues");
+                    b.ToTable("FormResponseValues", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.GoogleProductTaxonomyEntry", b =>
@@ -3441,7 +3441,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "GoogleId" }, "UQ_GoogleProductTaxonomyEntries_GoogleId")
                         .IsUnique();
 
-                    b.ToTable("GoogleProductTaxonomyEntries");
+                    b.ToTable("GoogleProductTaxonomyEntries", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.InventoryItem", b =>
@@ -3481,7 +3481,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_InventoryItems_WebsiteID");
 
-                    b.ToTable("InventoryItems");
+                    b.ToTable("InventoryItems", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.JournalEntry", b =>
@@ -3574,7 +3574,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                         .IsUnique()
                         .HasFilter("[SourceKey] IS NOT NULL");
 
-                    b.ToTable("JournalEntries");
+                    b.ToTable("JournalEntries", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.JournalEntryLine", b =>
@@ -3605,7 +3605,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "JournalEntryID" }, "IX_JournalEntryLines_JournalEntryID");
 
-                    b.ToTable("JournalEntryLines");
+                    b.ToTable("JournalEntryLines", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Language", b =>
@@ -3658,7 +3658,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                         .IsUnique()
                         .HasFilter("([WebsiteID] IS NOT NULL)");
 
-                    b.ToTable("Languages");
+                    b.ToTable("Languages", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.LedgerAccountMap", b =>
@@ -3697,7 +3697,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID", "TransactionType", "IsActive" }, "IX_LedgerAccountMaps_Website_Type");
 
-                    b.ToTable("LedgerAccountMaps");
+                    b.ToTable("LedgerAccountMaps", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.LocalizationKey", b =>
@@ -3732,7 +3732,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                         .IsUnique()
                         .HasFilter("([WebsiteID] IS NOT NULL)");
 
-                    b.ToTable("LocalizationKeys");
+                    b.ToTable("LocalizationKeys", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.LocalizationValue", b =>
@@ -3760,7 +3760,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "LocalizationKeyID" }, "IX_LocalizationValues_LocalizationKeyID");
 
-                    b.ToTable("LocalizationValues");
+                    b.ToTable("LocalizationValues", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.LoginTry", b =>
@@ -3794,7 +3794,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_LoginTries_WebsiteID");
 
-                    b.ToTable("LoginTries");
+                    b.ToTable("LoginTries", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.MarketplaceChannel", b =>
@@ -3863,7 +3863,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "FeedToken" }, "UQ_MarketplaceChannels_FeedToken")
                         .IsUnique();
 
-                    b.ToTable("MarketplaceChannels");
+                    b.ToTable("MarketplaceChannels", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.MarketplaceChannelCategory", b =>
@@ -3898,7 +3898,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "MarketplaceChannelID", "ProductCategoryID" }, "UQ_MarketplaceChannelCategories_Channel_Category")
                         .IsUnique();
 
-                    b.ToTable("MarketplaceChannelCategories");
+                    b.ToTable("MarketplaceChannelCategories", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.MarketplaceChannelProduct", b =>
@@ -3931,7 +3931,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "MarketplaceChannelID", "ProductID" }, "UQ_MarketplaceChannelProducts_Channel_Product")
                         .IsUnique();
 
-                    b.ToTable("MarketplaceChannelProducts");
+                    b.ToTable("MarketplaceChannelProducts", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.MarketplaceSyncLog", b =>
@@ -3974,7 +3974,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "MarketplaceChannelID", "MarketplaceSyncLogID" }, "IX_MarketplaceSyncLogs_Channel");
 
-                    b.ToTable("MarketplaceSyncLogs");
+                    b.ToTable("MarketplaceSyncLogs", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.MediaSet", b =>
@@ -4001,7 +4001,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_MediaSets_WebsiteID");
 
-                    b.ToTable("MediaSets");
+                    b.ToTable("MediaSets", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.MediaSetItem", b =>
@@ -4034,7 +4034,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "VideoThumbnailFileID" }, "IX_MediaSetItems_VideoThumbnailFileID");
 
-                    b.ToTable("MediaSetItems");
+                    b.ToTable("MediaSetItems", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Member", b =>
@@ -4139,7 +4139,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_Members_WebsiteID");
 
-                    b.ToTable("Members");
+                    b.ToTable("Members", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.MemberForgetPassword", b =>
@@ -4164,7 +4164,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "MemberID" }, "IX_MemberForgetPasswords_MemberID");
 
-                    b.ToTable("MemberForgetPasswords");
+                    b.ToTable("MemberForgetPasswords", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Menu", b =>
@@ -4191,7 +4191,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_Menus_WebsiteID");
 
-                    b.ToTable("Menus");
+                    b.ToTable("Menus", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.MenuItem", b =>
@@ -4286,7 +4286,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "VendorID" }, "IX_MenuItems_VendorID");
 
-                    b.ToTable("MenuItems");
+                    b.ToTable("MenuItems", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.MenuItemTranslation", b =>
@@ -4314,7 +4314,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "MenuItemID" }, "IX_MenuItemTranslations_MenuItemID");
 
-                    b.ToTable("MenuItemTranslations");
+                    b.ToTable("MenuItemTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.MessageLog", b =>
@@ -4390,7 +4390,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WebsiteID", "CreatedAt" }, "IX_MessageLogs_WebsiteID_CreatedAt")
                         .IsDescending(false, true);
 
-                    b.ToTable("MessageLogs");
+                    b.ToTable("MessageLogs", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Order", b =>
@@ -4539,7 +4539,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_Orders_WebsiteID");
 
-                    b.ToTable("Orders");
+                    b.ToTable("Orders", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.OrderDigitalAsset", b =>
@@ -4602,7 +4602,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "OrderItemID" }, "UQ_OrderDigitalAssets_OrderItemID")
                         .IsUnique();
 
-                    b.ToTable("OrderDigitalAssets");
+                    b.ToTable("OrderDigitalAssets", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.OrderItem", b =>
@@ -4687,7 +4687,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_OrderItems_WebsiteID");
 
-                    b.ToTable("OrderItems");
+                    b.ToTable("OrderItems", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.OrderStatusHistory", b =>
@@ -4721,7 +4721,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "OrderID" }, "IX_OrderStatusHistories_OrderID");
 
-                    b.ToTable("OrderStatusHistories");
+                    b.ToTable("OrderStatusHistories", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.OrgUnit", b =>
@@ -4759,7 +4759,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WebsiteID", "Code" }, "IX_OrgUnits_Website_Code")
                         .IsUnique();
 
-                    b.ToTable("OrgUnits");
+                    b.ToTable("OrgUnits", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Page", b =>
@@ -4842,7 +4842,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_Pages_WebsiteID");
 
-                    b.ToTable("Pages");
+                    b.ToTable("Pages", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.PageTranslation", b =>
@@ -4890,7 +4890,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "PageID" }, "IX_PageTranslations_PageID");
 
-                    b.ToTable("PageTranslations");
+                    b.ToTable("PageTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Payment", b =>
@@ -4990,7 +4990,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_Payments_WebsiteID");
 
-                    b.ToTable("Payments");
+                    b.ToTable("Payments", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.PaymentGateway", b =>
@@ -5041,7 +5041,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_PaymentGateways_WebsiteID");
 
-                    b.ToTable("PaymentGateways");
+                    b.ToTable("PaymentGateways", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.PaymentRefund", b =>
@@ -5088,7 +5088,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "PaymentID" }, "IX_PaymentRefunds_PaymentID");
 
-                    b.ToTable("PaymentRefunds");
+                    b.ToTable("PaymentRefunds", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.PayrollLine", b =>
@@ -5130,7 +5130,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex("PayrollRunID");
 
-                    b.ToTable("PayrollLines");
+                    b.ToTable("PayrollLines", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.PayrollRateBracket", b =>
@@ -5169,7 +5169,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID", "Kind", "SortOrder" }, "IX_PayrollRateBrackets_Website_Kind");
 
-                    b.ToTable("PayrollRateBrackets");
+                    b.ToTable("PayrollRateBrackets", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.PayrollRun", b =>
@@ -5245,7 +5245,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex("WebsiteID");
 
-                    b.ToTable("PayrollRuns");
+                    b.ToTable("PayrollRuns", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Policy", b =>
@@ -5270,7 +5270,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_Policies_WebsiteID");
 
-                    b.ToTable("Policies");
+                    b.ToTable("Policies", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.PolicyRole", b =>
@@ -5294,7 +5294,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "RoleID" }, "IX_PolicyRoles_RoleID");
 
-                    b.ToTable("PolicyRoles");
+                    b.ToTable("PolicyRoles", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Post", b =>
@@ -5412,7 +5412,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WebsiteID", "PostTypeID", "StableKey", "AppliesFrom" }, "UQ_Posts_StableEdition")
                         .IsUnique();
 
-                    b.ToTable("Posts");
+                    b.ToTable("Posts", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.PostCategory", b =>
@@ -5430,7 +5430,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "CategoryID" }, "IX_PostCategories_CategoryID");
 
-                    b.ToTable("PostCategories");
+                    b.ToTable("PostCategories", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.PostImage", b =>
@@ -5457,7 +5457,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "PostID", "FileRecordID" }, "UQ_PostImages_Post_File")
                         .IsUnique();
 
-                    b.ToTable("PostImages");
+                    b.ToTable("PostImages", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.PostInstagramPublication", b =>
@@ -5479,7 +5479,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasKey("PostID");
 
-                    b.ToTable("PostInstagramPublications");
+                    b.ToTable("PostInstagramPublications", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.PostLocation", b =>
@@ -5509,7 +5509,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "CityID" }, "IX_PostLocations_CityID");
 
-                    b.ToTable("PostLocations");
+                    b.ToTable("PostLocations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.PostLocationTranslation", b =>
@@ -5537,7 +5537,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "PostID", "LanguageCode" }, "IX_PostLocationTranslations_PostID_LanguageCode")
                         .IsUnique();
 
-                    b.ToTable("PostLocationTranslations");
+                    b.ToTable("PostLocationTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.PostTelegramPublication", b =>
@@ -5554,7 +5554,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasKey("PostID");
 
-                    b.ToTable("PostTelegramPublications");
+                    b.ToTable("PostTelegramPublications", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.PostTranslation", b =>
@@ -5606,7 +5606,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "PostID" }, "IX_PostTranslations_PostID");
 
-                    b.ToTable("PostTranslations");
+                    b.ToTable("PostTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.PostType", b =>
@@ -5656,7 +5656,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_PostTypes_WebsiteID");
 
-                    b.ToTable("PostTypes");
+                    b.ToTable("PostTypes", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.PostXPublication", b =>
@@ -5673,7 +5673,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasKey("PostID");
 
-                    b.ToTable("PostXPublications");
+                    b.ToTable("PostXPublications", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.PriceList", b =>
@@ -5746,7 +5746,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WebsiteID", "Slug" }, "UQ_PriceLists_WebsiteID_Slug")
                         .IsUnique();
 
-                    b.ToTable("PriceLists");
+                    b.ToTable("PriceLists", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.PriceListItem", b =>
@@ -5813,7 +5813,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "PriceListID" }, "IX_PriceListItems_PriceListID");
 
-                    b.ToTable("PriceListItems");
+                    b.ToTable("PriceListItems", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Product", b =>
@@ -5920,7 +5920,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_Products_WebsiteID");
 
-                    b.ToTable("Products");
+                    b.ToTable("Products", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ProductAnswer", b =>
@@ -5963,7 +5963,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteClientID" }, "IX_ProductAnswers_WebsiteClientID");
 
-                    b.ToTable("ProductAnswers");
+                    b.ToTable("ProductAnswers", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ProductAttributeValue", b =>
@@ -6002,7 +6002,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "ProductID" }, "IX_ProductAttributeValues_ProductID");
 
-                    b.ToTable("ProductAttributeValues");
+                    b.ToTable("ProductAttributeValues", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ProductAttributeValueTranslation", b =>
@@ -6030,7 +6030,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "ProductAttributeValueID" }, "IX_ProductAttributeValueTranslations_ProductAttributeValueID");
 
-                    b.ToTable("ProductAttributeValueTranslations");
+                    b.ToTable("ProductAttributeValueTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ProductCategory", b =>
@@ -6078,7 +6078,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "GoogleProductCategoryId" }, "UQ_ProductCategories_GoogleProductCategoryId")
                         .IsUnique();
 
-                    b.ToTable("ProductCategories");
+                    b.ToTable("ProductCategories", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ProductCategoryAttribute", b =>
@@ -6096,7 +6096,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "AttributeDefinitionID" }, "IX_ProductCategoryAttributes_AttributeDefinitionID");
 
-                    b.ToTable("ProductCategoryAttributes");
+                    b.ToTable("ProductCategoryAttributes", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ProductCategoryMap", b =>
@@ -6114,7 +6114,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "ProductCategoryID" }, "IX_ProductCategoryMaps_ProductCategoryID");
 
-                    b.ToTable("ProductCategoryMaps");
+                    b.ToTable("ProductCategoryMaps", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ProductCategoryRelation", b =>
@@ -6135,7 +6135,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "RelatedProductCategoryID" }, "IX_ProductCategoryRelations_RelatedProductCategoryID");
 
-                    b.ToTable("ProductCategoryRelations");
+                    b.ToTable("ProductCategoryRelations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ProductCategoryTranslation", b =>
@@ -6168,7 +6168,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "ProductCategoryID" }, "IX_ProductCategoryTranslations_ProductCategoryID");
 
-                    b.ToTable("ProductCategoryTranslations");
+                    b.ToTable("ProductCategoryTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ProductInstagramPublication", b =>
@@ -6190,7 +6190,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasKey("ProductID");
 
-                    b.ToTable("ProductInstagramPublications");
+                    b.ToTable("ProductInstagramPublications", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ProductMedium", b =>
@@ -6208,7 +6208,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "MediaSetID" }, "IX_ProductMedia_MediaSetID");
 
-                    b.ToTable("ProductMedia");
+                    b.ToTable("ProductMedia", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ProductQuestion", b =>
@@ -6248,7 +6248,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_ProductQuestions_WebsiteID");
 
-                    b.ToTable("ProductQuestions");
+                    b.ToTable("ProductQuestions", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ProductRelation", b =>
@@ -6269,7 +6269,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "RelatedProductID" }, "IX_ProductRelations_RelatedProductID");
 
-                    b.ToTable("ProductRelations");
+                    b.ToTable("ProductRelations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ProductReview", b =>
@@ -6339,7 +6339,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_ProductReviews_WebsiteID");
 
-                    b.ToTable("ProductReviews");
+                    b.ToTable("ProductReviews", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ProductTelegramPublication", b =>
@@ -6356,7 +6356,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasKey("ProductID");
 
-                    b.ToTable("ProductTelegramPublications");
+                    b.ToTable("ProductTelegramPublications", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ProductTranslation", b =>
@@ -6399,7 +6399,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "ProductID" }, "IX_ProductTranslations_ProductID");
 
-                    b.ToTable("ProductTranslations");
+                    b.ToTable("ProductTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ProductVariant", b =>
@@ -6466,7 +6466,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_ProductVariants_WebsiteID");
 
-                    b.ToTable("ProductVariants");
+                    b.ToTable("ProductVariants", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ProductVariantPriceHistory", b =>
@@ -6503,7 +6503,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "ProductVariantID", "RecordedAt" }, "IX_ProductVariantPriceHistories_ProductVariantID_RecordedAt")
                         .IsDescending(false, true);
 
-                    b.ToTable("ProductVariantPriceHistories");
+                    b.ToTable("ProductVariantPriceHistories", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ProductWarning", b =>
@@ -6532,7 +6532,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "ProductID" }, "IX_ProductWarnings_ProductID");
 
-                    b.ToTable("ProductWarnings");
+                    b.ToTable("ProductWarnings", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ProductWarningTranslation", b =>
@@ -6560,7 +6560,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "ProductWarningID" }, "IX_ProductWarningTranslations_ProductWarningID");
 
-                    b.ToTable("ProductWarningTranslations");
+                    b.ToTable("ProductWarningTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ProductWarranty", b =>
@@ -6595,7 +6595,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WarrantyID" }, "IX_ProductWarranties_WarrantyID");
 
-                    b.ToTable("ProductWarranties");
+                    b.ToTable("ProductWarranties", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ProductXPublication", b =>
@@ -6612,7 +6612,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasKey("ProductID");
 
-                    b.ToTable("ProductXPublications");
+                    b.ToTable("ProductXPublications", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Quiz", b =>
@@ -6677,7 +6677,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WebsiteID", "Slug" }, "UQ_Quizzes_WebsiteID_Slug")
                         .IsUnique();
 
-                    b.ToTable("Quizzes");
+                    b.ToTable("Quizzes", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.QuizAttempt", b =>
@@ -6798,7 +6798,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "PublicToken" }, "UQ_QuizAttempts_PublicToken")
                         .IsUnique();
 
-                    b.ToTable("QuizAttempts");
+                    b.ToTable("QuizAttempts", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.QuizAttemptAnswer", b =>
@@ -6825,7 +6825,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "QuizAttemptID" }, "IX_QuizAttemptAnswers_QuizAttemptID");
 
-                    b.ToTable("QuizAttemptAnswers");
+                    b.ToTable("QuizAttemptAnswers", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.QuizAttemptAnswerOption", b =>
@@ -6840,7 +6840,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex("QuizOptionID");
 
-                    b.ToTable("QuizAttemptAnswerOptions");
+                    b.ToTable("QuizAttemptAnswerOptions", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.QuizAttemptQuestion", b =>
@@ -6858,7 +6858,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex("QuizQuestionID");
 
-                    b.ToTable("QuizAttemptQuestions");
+                    b.ToTable("QuizAttemptQuestions", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.QuizCategory", b =>
@@ -6906,7 +6906,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WebsiteID", "Slug" }, "UQ_QuizCategories_WebsiteID_Slug")
                         .IsUnique();
 
-                    b.ToTable("QuizCategories");
+                    b.ToTable("QuizCategories", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.QuizCategoryTranslation", b =>
@@ -6938,7 +6938,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "QuizCategoryID", "LanguageCode" }, "UQ_QuizCategoryTranslations_Category_Language")
                         .IsUnique();
 
-                    b.ToTable("QuizCategoryTranslations");
+                    b.ToTable("QuizCategoryTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.QuizOption", b =>
@@ -6965,7 +6965,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "QuizQuestionID" }, "IX_QuizOptions_QuizQuestionID");
 
-                    b.ToTable("QuizOptions");
+                    b.ToTable("QuizOptions", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.QuizQuestion", b =>
@@ -7000,7 +7000,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "QuizID" }, "IX_QuizQuestions_QuizID");
 
-                    b.ToTable("QuizQuestions");
+                    b.ToTable("QuizQuestions", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.QuizQuestionImage", b =>
@@ -7024,7 +7024,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "QuizQuestionID" }, "IX_QuizQuestionImages_QuizQuestionID");
 
-                    b.ToTable("QuizQuestionImages");
+                    b.ToTable("QuizQuestionImages", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.QuizScoreBand", b =>
@@ -7058,7 +7058,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "QuizID" }, "IX_QuizScoreBands_QuizID");
 
-                    b.ToTable("QuizScoreBands");
+                    b.ToTable("QuizScoreBands", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.QuizScoreBandTranslation", b =>
@@ -7089,7 +7089,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "QuizScoreBandID", "LanguageCode" }, "UQ_QuizScoreBandTranslations_Band_Language")
                         .IsUnique();
 
-                    b.ToTable("QuizScoreBandTranslations");
+                    b.ToTable("QuizScoreBandTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.QuizTranslation", b =>
@@ -7121,7 +7121,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "QuizID", "LanguageCode" }, "UQ_QuizTranslations_Quiz_Language")
                         .IsUnique();
 
-                    b.ToTable("QuizTranslations");
+                    b.ToTable("QuizTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.RecordAttachment", b =>
@@ -7166,7 +7166,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "FileRecordID" }, "IX_RecordAttachments_File");
 
-                    b.ToTable("RecordAttachments");
+                    b.ToTable("RecordAttachments", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Role", b =>
@@ -7195,7 +7195,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasKey("RoleID");
 
-                    b.ToTable("Roles");
+                    b.ToTable("Roles", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Settlement", b =>
@@ -7314,7 +7314,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_Settlements_WebsiteID");
 
-                    b.ToTable("Settlements");
+                    b.ToTable("Settlements", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.SettlementItem", b =>
@@ -7352,7 +7352,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "StockMovementID" }, "IX_SettlementItems_StockMovementID");
 
-                    b.ToTable("SettlementItems");
+                    b.ToTable("SettlementItems", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ShippingMethod", b =>
@@ -7412,7 +7412,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_ShippingMethods_WebsiteID");
 
-                    b.ToTable("ShippingMethods");
+                    b.ToTable("ShippingMethods", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ShippingRate", b =>
@@ -7458,7 +7458,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "StateID" }, "IX_ShippingRates_StateID");
 
-                    b.ToTable("ShippingRates");
+                    b.ToTable("ShippingRates", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.ShortLink", b =>
@@ -7559,7 +7559,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID", "Status" }, "IX_SiteReports_WebsiteID_Status");
 
-                    b.ToTable("SiteReports");
+                    b.ToTable("SiteReports", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Slideshow", b =>
@@ -7612,7 +7612,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_Slideshows_WebsiteID");
 
-                    b.ToTable("Slideshows");
+                    b.ToTable("Slideshows", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.SlideshowSlide", b =>
@@ -7669,7 +7669,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "SlideshowID" }, "IX_SlideshowSlides_SlideshowID");
 
-                    b.ToTable("SlideshowSlides");
+                    b.ToTable("SlideshowSlides", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.StaffTask", b =>
@@ -7742,7 +7742,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID", "AssignedMemberID", "Status" }, "IX_StaffTasks_Website_Assigned_Status");
 
-                    b.ToTable("StaffTasks");
+                    b.ToTable("StaffTasks", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.StaffTaskNote", b =>
@@ -7773,7 +7773,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "StaffTaskID" }, "IX_StaffTaskNotes_StaffTaskID");
 
-                    b.ToTable("StaffTaskNotes");
+                    b.ToTable("StaffTaskNotes", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.State", b =>
@@ -7804,7 +7804,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "CountryID" }, "IX_States_CountryID");
 
-                    b.ToTable("States");
+                    b.ToTable("States", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.StateTranslation", b =>
@@ -7832,7 +7832,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "StateID" }, "IX_StateTranslations_StateID");
 
-                    b.ToTable("StateTranslations");
+                    b.ToTable("StateTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.StockDocument", b =>
@@ -7915,7 +7915,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "PaymentRefundID" }, "IX_StockDocuments_PaymentRefundID");
 
-                    b.ToTable("StockDocuments");
+                    b.ToTable("StockDocuments", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.StockDocumentHistory", b =>
@@ -7949,7 +7949,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex("StockDocumentID");
 
-                    b.ToTable("StockDocumentHistories");
+                    b.ToTable("StockDocumentHistories", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.StockDocumentLine", b =>
@@ -8001,7 +8001,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex("StockDocumentID");
 
-                    b.ToTable("StockDocumentLines");
+                    b.ToTable("StockDocumentLines", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.StockMovement", b =>
@@ -8081,7 +8081,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_StockMovements_WebsiteID");
 
-                    b.ToTable("StockMovements");
+                    b.ToTable("StockMovements", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Supplier", b =>
@@ -8193,7 +8193,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_Suppliers_WebsiteID");
 
-                    b.ToTable("Suppliers");
+                    b.ToTable("Suppliers", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.SupportInteraction", b =>
@@ -8246,7 +8246,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "SupportSessionID" }, "IX_SupportInteractions_SupportSessionID");
 
-                    b.ToTable("SupportInteractions");
+                    b.ToTable("SupportInteractions", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.SupportSession", b =>
@@ -8372,7 +8372,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WebsiteID", "SessionNumber" }, "IX_SupportSessions_Website_SessionNumber")
                         .IsUnique();
 
-                    b.ToTable("SupportSessions");
+                    b.ToTable("SupportSessions", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Tag", b =>
@@ -8398,7 +8398,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_Tags_WebsiteID");
 
-                    b.ToTable("Tags");
+                    b.ToTable("Tags", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.TagTranslation", b =>
@@ -8431,7 +8431,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "TagID" }, "IX_TagTranslations_TagID");
 
-                    b.ToTable("TagTranslations");
+                    b.ToTable("TagTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.TaxPeriod", b =>
@@ -8505,7 +8505,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID", "Status", "FromDate" }, "IX_TaxPeriods_Website_Status");
 
-                    b.ToTable("TaxPeriods");
+                    b.ToTable("TaxPeriods", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.TaxRate", b =>
@@ -8555,7 +8555,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_TaxRates_WebsiteID");
 
-                    b.ToTable("TaxRates");
+                    b.ToTable("TaxRates", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.VariantAttributeValue", b =>
@@ -8575,7 +8575,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "AttributeOptionID" }, "IX_VariantAttributeValues_AttributeOptionID");
 
-                    b.ToTable("VariantAttributeValues");
+                    b.ToTable("VariantAttributeValues", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.VatInvoice", b =>
@@ -8704,7 +8704,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID", "InvoiceDate" }, "IX_VatInvoices_Website_Date");
 
-                    b.ToTable("VatInvoices");
+                    b.ToTable("VatInvoices", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.VatInvoiceLine", b =>
@@ -8747,7 +8747,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "VatInvoiceID" }, "IX_VatInvoiceLines_Invoice");
 
-                    b.ToTable("VatInvoiceLines");
+                    b.ToTable("VatInvoiceLines", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Vendor", b =>
@@ -8829,7 +8829,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_Vendors_WebsiteID");
 
-                    b.ToTable("Vendors");
+                    b.ToTable("Vendors", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.VendorCreditTransaction", b =>
@@ -8888,7 +8888,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_VendorCreditTransactions_WebsiteID");
 
-                    b.ToTable("VendorCreditTransactions");
+                    b.ToTable("VendorCreditTransactions", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.VendorProduct", b =>
@@ -8948,7 +8948,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_VendorProducts_WebsiteID");
 
-                    b.ToTable("VendorProducts");
+                    b.ToTable("VendorProducts", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.VendorTranslation", b =>
@@ -8976,7 +8976,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "VendorID" }, "IX_VendorTranslations_VendorID");
 
-                    b.ToTable("VendorTranslations");
+                    b.ToTable("VendorTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Warehouse", b =>
@@ -9016,7 +9016,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WebsiteID", "Code" }, "IX_Warehouses_Website_Code")
                         .IsUnique();
 
-                    b.ToTable("Warehouses");
+                    b.ToTable("Warehouses", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WarehouseStock", b =>
@@ -9048,7 +9048,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WarehouseID", "ProductVariantID" }, "IX_WarehouseStocks_Warehouse_Variant")
                         .IsUnique();
 
-                    b.ToTable("WarehouseStocks");
+                    b.ToTable("WarehouseStocks", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Warranty", b =>
@@ -9086,7 +9086,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_Warranties_WebsiteID");
 
-                    b.ToTable("Warranties");
+                    b.ToTable("Warranties", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WarrantyTranslation", b =>
@@ -9122,7 +9122,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WarrantyID" }, "IX_WarrantyTranslations_WarrantyID");
 
-                    b.ToTable("WarrantyTranslations");
+                    b.ToTable("WarrantyTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Website", b =>
@@ -9391,7 +9391,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "LogoFileID" }, "IX_Websites_LogoFileID");
 
-                    b.ToTable("Websites");
+                    b.ToTable("Websites", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WebsiteCaptchaSetting", b =>
@@ -9418,7 +9418,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WebsiteID" }, "UQ_WebsiteCaptchaSettings_WebsiteID")
                         .IsUnique();
 
-                    b.ToTable("WebsiteCaptchaSettings");
+                    b.ToTable("WebsiteCaptchaSettings", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WebsiteClient", b =>
@@ -9493,7 +9493,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_WebsiteClients_WebsiteID");
 
-                    b.ToTable("WebsiteClients");
+                    b.ToTable("WebsiteClients", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WebsiteClientAddress", b =>
@@ -9549,7 +9549,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteClientID" }, "IX_WebsiteClientAddresses_WebsiteClientID");
 
-                    b.ToTable("WebsiteClientAddresses");
+                    b.ToTable("WebsiteClientAddresses", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WebsiteClientForgetPassword", b =>
@@ -9581,7 +9581,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteClientID" }, "IX_WebsiteClientForgetPasswords_WebsiteClientID");
 
-                    b.ToTable("WebsiteClientForgetPasswords");
+                    b.ToTable("WebsiteClientForgetPasswords", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WebsiteClientRefreshToken", b =>
@@ -9631,7 +9631,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "TokenHash" }, "UQ_WebsiteClientRefreshTokens_TokenHash")
                         .IsUnique();
 
-                    b.ToTable("WebsiteClientRefreshTokens");
+                    b.ToTable("WebsiteClientRefreshTokens", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WebsiteContactInfo", b =>
@@ -9679,7 +9679,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_WebsiteContactInfos_WebsiteID");
 
-                    b.ToTable("WebsiteContactInfos");
+                    b.ToTable("WebsiteContactInfos", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WebsiteContactInfoTranslation", b =>
@@ -9716,7 +9716,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WebsiteContactInfoID", "LanguageCode" }, "IX_WebsiteContactInfoTranslations_WebsiteContactInfoID_LanguageCode")
                         .IsUnique();
 
-                    b.ToTable("WebsiteContactInfoTranslations");
+                    b.ToTable("WebsiteContactInfoTranslations", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WebsiteFeature", b =>
@@ -9743,7 +9743,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WebsiteID", "FeatureKey" }, "UQ_WebsiteFeatures_WebsiteID_FeatureKey")
                         .IsUnique();
 
-                    b.ToTable("WebsiteFeatures");
+                    b.ToTable("WebsiteFeatures", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WebsiteIP", b =>
@@ -9781,7 +9781,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_WebsiteIPs_WebsiteID");
 
-                    b.ToTable("WebsiteIPs");
+                    b.ToTable("WebsiteIPs", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WebsiteInstagramAccount", b =>
@@ -9829,7 +9829,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_WebsiteInstagramAccounts_WebsiteID");
 
-                    b.ToTable("WebsiteInstagramAccounts");
+                    b.ToTable("WebsiteInstagramAccounts", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WebsiteRedirect", b =>
@@ -9870,7 +9870,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_WebsiteRedirects_WebsiteID");
 
-                    b.ToTable("WebsiteRedirects");
+                    b.ToTable("WebsiteRedirects", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WebsiteScript", b =>
@@ -9912,7 +9912,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_WebsiteScripts_WebsiteID");
 
-                    b.ToTable("WebsiteScripts");
+                    b.ToTable("WebsiteScripts", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WebsiteSeoSetting", b =>
@@ -9961,7 +9961,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_WebsiteSeoSettings_WebsiteID");
 
-                    b.ToTable("WebsiteSeoSettings");
+                    b.ToTable("WebsiteSeoSettings", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WebsiteSmsSetting", b =>
@@ -10007,7 +10007,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_WebsiteSmsSettings_WebsiteID");
 
-                    b.ToTable("WebsiteSmsSettings");
+                    b.ToTable("WebsiteSmsSettings", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WebsiteSocialLink", b =>
@@ -10040,7 +10040,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_WebsiteSocialLinks_WebsiteID");
 
-                    b.ToTable("WebsiteSocialLinks");
+                    b.ToTable("WebsiteSocialLinks", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WebsiteStorageSetting", b =>
@@ -10077,7 +10077,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_WebsiteStorageSettings_WebsiteID");
 
-                    b.ToTable("WebsiteStorageSettings");
+                    b.ToTable("WebsiteStorageSettings", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WebsiteTelegramAccount", b =>
@@ -10121,7 +10121,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_WebsiteTelegramAccounts_WebsiteID");
 
-                    b.ToTable("WebsiteTelegramAccounts");
+                    b.ToTable("WebsiteTelegramAccounts", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WebsiteTheme", b =>
@@ -10171,7 +10171,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WebsiteID", "Slug" }, "IX_WebsiteThemes_WebsiteID_Slug")
                         .IsUnique();
 
-                    b.ToTable("WebsiteThemes");
+                    b.ToTable("WebsiteThemes", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WebsiteVisibleProductCategory", b =>
@@ -10193,7 +10193,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WebsiteID", "ProductCategoryID" }, "UQ_WebsiteVisibleProductCategories_Website_Category")
                         .IsUnique();
 
-                    b.ToTable("WebsiteVisibleProductCategories");
+                    b.ToTable("WebsiteVisibleProductCategories", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WebsiteWalletCurrency", b =>
@@ -10231,7 +10231,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WebsiteID", "CurrencyCode" }, "UQ_WebsiteWalletCurrencies_Website_Currency")
                         .IsUnique();
 
-                    b.ToTable("WebsiteWalletCurrencies");
+                    b.ToTable("WebsiteWalletCurrencies", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WebsiteWatermarkSetting", b =>
@@ -10264,7 +10264,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_WebsiteWatermarkSettings_WebsiteID");
 
-                    b.ToTable("WebsiteWatermarkSettings");
+                    b.ToTable("WebsiteWatermarkSettings", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WebsiteWhatsAppSetting", b =>
@@ -10310,7 +10310,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_WebsiteWhatsAppSettings_WebsiteID");
 
-                    b.ToTable("WebsiteWhatsAppSettings");
+                    b.ToTable("WebsiteWhatsAppSettings", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WebsiteXAccount", b =>
@@ -10361,7 +10361,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
 
                     b.HasIndex(new[] { "WebsiteID" }, "IX_WebsiteXAccounts_WebsiteID");
 
-                    b.ToTable("WebsiteXAccounts");
+                    b.ToTable("WebsiteXAccounts", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.Wishlist", b =>
@@ -10387,7 +10387,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WebsiteClientID" }, "UQ_Wishlists_WebsiteClientID")
                         .IsUnique();
 
-                    b.ToTable("Wishlists");
+                    b.ToTable("Wishlists", (string)null);
                 });
 
             modelBuilder.Entity("Dotnetable.Domain.Entities.WishlistItem", b =>
@@ -10413,7 +10413,7 @@ namespace Dotnetable.Migrations.MySql.Migrations
                     b.HasIndex(new[] { "WishlistID", "ProductVariantID" }, "UQ_WishlistItems_WishlistID_ProductVariantID")
                         .IsUnique();
 
-                    b.ToTable("WishlistItems");
+                    b.ToTable("WishlistItems", (string)null);
                 });
 
             modelBuilder.Entity("PostTag", b =>

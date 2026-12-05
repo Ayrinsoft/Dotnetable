@@ -42,6 +42,12 @@
                     <td>
                         <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small"
                                        Color="Color.Primary" Href="@($"/websites/{w.WebsiteID}")" />
+                        @if (w.WebsiteID != AppConstants.MasterWebsiteId)
+                        {
+                            <MudIconButton Icon="@Icons.Material.Filled.Description" Size="Size.Small"
+                                           Color="Color.Secondary" Title="@L["contracts", "Contracts"]"
+                                           Href="@($"/finance/contracts?websiteId={w.WebsiteID}")" />
+                        }
                         <MudIconButton Icon="@Icons.Material.Filled.VpnKey" Size="Size.Small"
                                        Color="Color.Secondary" Title="@L["website_api_key", "Website API Key"]"
                                        OnClick="@(() => ShowApiKeyAsync(w))" />

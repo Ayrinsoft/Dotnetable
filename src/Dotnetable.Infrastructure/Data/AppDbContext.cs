@@ -18,6 +18,12 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<AdminNotification> AdminNotifications { get; set; }
 
+    public virtual DbSet<AgencyContract> AgencyContracts { get; set; }
+
+    public virtual DbSet<AgencyContractInstallment> AgencyContractInstallments { get; set; }
+
+    public virtual DbSet<AgencyContractReminder> AgencyContractReminders { get; set; }
+
     public virtual DbSet<Advertisement> Advertisements { get; set; }
 
     public virtual DbSet<AdvertisementTranslation> AdvertisementTranslations { get; set; }
@@ -420,6 +426,73 @@ public partial class AppDbContext : DbContext
                 .HasForeignKey(d => d.WebsiteID)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_AdminNotifications_Websites");
+        });
+
+        modelBuilder.Entity<AgencyContract>(entity =>
+        {
+            entity.Property(e => e.ContractNumber).HasMaxLength(32);
+            entity.Property(e => e.Title).HasMaxLength(200);
+            entity.Property(e => e.SaleAmount).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.SaleCurrencyCode).HasMaxLength(3).IsFixedLength();
+            entity.Property(e => e.CostAmount).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.CostCurrencyCode).HasMaxLength(3).IsFixedLength();
+            entity.Property(e => e.FxRateToSale).HasColumnType("decimal(18, 6)");
+            entity.Property(e => e.CostInSaleCurrency).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.DomainName).HasMaxLength(253);
+            entity.Property(e => e.ExternalReference).HasMaxLength(100);
+            entity.Property(e => e.Notes).HasMaxLength(2000);
+            entity.Property(e => e.CancelReason).HasMaxLength(500);
+            entity.Property(e => e.PaymentNoticeDays).HasDefaultValue(7);
+            entity.Property(e => e.RenewalNoticeDays).HasDefaultValue(30);
+            entity.Property(e => e.ReportToTax).HasDefaultValue(true);
+            entity.Property(e => e.CreatedAt).HasColumnType("datetime");
+            entity.Property(e => e.UpdatedAt).HasColumnType("datetime");
+            entity.Property(e => e.CostSettledAt).HasColumnType("datetime");
+            entity.Property(e => e.CancelledAt).HasColumnType("datetime");
+            entity.HasIndex(e => e.ContractNumber).IsUnique();
+            entity.HasIndex(e => e.ClientWebsiteID, "IX_AgencyContracts_ClientWebsiteID");
+            entity.HasIndex(e => new { e.Status, e.EndDate }, "IX_AgencyContracts_Status_EndDate");
+            entity.HasOne(d => d.ClientWebsite).WithMany(p => p.AgencyContracts)
+                .HasForeignKey(d => d.ClientWebsiteID)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_AgencyContracts_Websites");
+            entity.HasOne(d => d.SaleCurrencyCodeNavigation).WithMany()
+                .HasForeignKey(d => d.SaleCurrencyCode)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_AgencyContracts_SaleCurrency");
+            entity.HasOne(d => d.CostCurrencyCodeNavigation).WithMany()
+                .HasForeignKey(d => d.CostCurrencyCode)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_AgencyContracts_CostCurrency");
+            entity.HasOne(d => d.CreatedByMember).WithMany()
+                .HasForeignKey(d => d.CreatedByMemberID)
+                .OnDelete(DeleteBehavior.ClientSetNull);
+        });
+
+        modelBuilder.Entity<AgencyContractInstallment>(entity =>
+        {
+            entity.Property(e => e.Amount).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.PaidAmount).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.PaidAt).HasColumnType("datetime");
+            entity.Property(e => e.Note).HasMaxLength(500);
+            entity.HasIndex(e => new { e.AgencyContractID, e.Sequence }).IsUnique();
+            entity.HasIndex(e => e.DueDate, "IX_AgencyContractInstallments_DueDate");
+            entity.HasOne(d => d.AgencyContract).WithMany(p => p.Installments)
+                .HasForeignKey(d => d.AgencyContractID)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_AgencyContractInstallments_AgencyContracts");
+        });
+
+        modelBuilder.Entity<AgencyContractReminder>(entity =>
+        {
+            entity.Property(e => e.SentAt).HasColumnType("datetime");
+            entity.HasIndex(e => new { e.AgencyContractID, e.AgencyContractInstallmentID, e.Kind, e.ThresholdDays })
+                .IsUnique()
+                .HasDatabaseName("IX_AgencyContractReminders_Dedup");
+            entity.HasOne(d => d.AgencyContract).WithMany(p => p.Reminders)
+                .HasForeignKey(d => d.AgencyContractID)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_AgencyContractReminders_AgencyContracts");
         });
 
         modelBuilder.Entity<Advertisement>(entity =>

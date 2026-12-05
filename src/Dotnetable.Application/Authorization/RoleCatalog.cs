@@ -193,6 +193,8 @@ public static class RoleCatalog
         new(RoleKeys.SettlementsView, "View settlements", RoleCategory.Admin),
         new(RoleKeys.SettlementsEdit, "Approve / pay / cancel settlements", RoleCategory.Admin),
 
+        new(RoleKeys.ContractsView, "View agency contracts (client sites see the bill only)", RoleCategory.Admin),
+
         new(RoleKeys.AccountingView, "View chart of accounts & journals", RoleCategory.Admin),
         new(RoleKeys.AccountingEdit, "Edit chart of accounts & draft journals", RoleCategory.Admin),
         new(RoleKeys.AccountingPost, "Post / reverse journals", RoleCategory.Admin),

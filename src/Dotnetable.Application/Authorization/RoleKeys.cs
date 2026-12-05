@@ -199,6 +199,10 @@ public static class RoleKeys
     public const string SettlementsView = "settlements.view";
     public const string SettlementsEdit = "settlements.edit";
 
+    // ── Agency contracts for client websites (admin) ─────────────────
+    /// <summary>Client sites see their own bill. Website 1 also sees cost and profit.</summary>
+    public const string ContractsView = "contracts.view";
+
     // ── General ledger / accounting (admin) ───────────────────────────
     public const string AccountingView = "accounting.view";
     public const string AccountingEdit = "accounting.edit";

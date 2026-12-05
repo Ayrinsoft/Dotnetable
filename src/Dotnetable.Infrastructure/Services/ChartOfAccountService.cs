@@ -57,12 +57,14 @@ public class ChartOfAccountService : IChartOfAccountService
             ("4200", "Shipping income", GlAccountType.Income, 110),
             ("4300", "Markup income", GlAccountType.Income, 120),
             ("4400", "Other income", GlAccountType.Income, 130),
+            ("4500", "Agency contract income", GlAccountType.Income, 135),
             ("5100", "Cost of goods sold", GlAccountType.Expense, 140),
             ("5200", "Payroll expense", GlAccountType.Expense, 150),
             ("5300", "Employer insurance expense", GlAccountType.Expense, 160),
             ("5400", "Refunds & discounts", GlAccountType.Expense, 170),
             ("5500", "Vendor settlements", GlAccountType.Expense, 180),
             ("5600", "Operating expenses", GlAccountType.Expense, 190),
+            ("5700", "Agency contract cost", GlAccountType.Expense, 195),
         };
 
         var byCode = new Dictionary<string, ChartOfAccount>(StringComparer.OrdinalIgnoreCase);

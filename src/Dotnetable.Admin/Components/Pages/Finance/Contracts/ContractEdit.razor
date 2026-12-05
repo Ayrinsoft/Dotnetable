@@ -1,0 +1,647 @@
+@page "/finance/contracts/new"
+@page "/finance/contracts/{Id:int}"
+@attribute [Authorize(Policy = RoleKeys.ContractsView)]
+@using Dotnetable.Application.Contracts
+@inject IAgencyContractService Contracts
+@inject IWebsiteService WebsiteService
+@inject ICurrencyService Currencies
+@inject AuthenticationStateProvider AuthState
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+@inject IPageLocalizer L
+
+<DNPageTitle Title=@L["contracts", "Contracts"] />
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4 flex-wrap gap-2">
+    <MudStack Spacing="0">
+        <MudText Typo="Typo.h5" Class="fw-bold">
+            @(_detail is null ? L["contracts.new", "New contract"] : _detail.ContractNumber)
+        </MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">
+            @if (_detail is not null)
+            {
+                @_detail.ClientWebsiteName <span> · @_detail.ClientWebsiteAddress</span>
+            }
+            else
+            {
+                @L["contracts.new.hint", "The last installment must fall before the contract ends. A one-year term allows at most 11 monthly payments."]
+            }
+        </MudText>
+    </MudStack>
+    <MudButton Variant="Variant.Outlined" Href="/finance/contracts" StartIcon="@Icons.Material.Filled.ArrowBack">
+        @L["back", "Back"]
+    </MudButton>
+</MudStack>
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (!_isMaster && Id == 0)
+{
+    <MudAlert Severity="Severity.Warning">@L["contracts.master_only", "Only website 1 can register a contract."]</MudAlert>
+}
+else if (_detail is null && Id > 0)
+{
+    <MudAlert Severity="Severity.Warning">@L["contracts.missing", "Contract not found."]</MudAlert>
+}
+else
+{
+    @if (_form is not null)
+    {
+        <MudPaper Elevation="0" Class="app-card rounded-lg pa-4 mb-4">
+            <MudGrid Spacing="2">
+                <MudItem xs="12" md="4">
+                    <MudSelect T="int" @bind-Value="_form.ClientWebsiteID" Label="@L["website", "Website"]" Variant="Variant.Outlined" Required="true">
+                        @foreach (var w in _websites)
+                        {
+                            <MudSelectItem T="int" Value="@w.WebsiteID">@w.TradeName (@w.WebsiteAddress)</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" md="4">
+                    <MudSelect T="byte" @bind-Value="_form.Kind" Label="@L["contracts.kind", "Type"]" Variant="Variant.Outlined">
+                        @foreach (var kind in AgencyContractText.Kinds)
+                        {
+                            <MudSelectItem T="byte" Value="@kind.Value">@L[$"contracts.kind.{kind.Value}", kind.Name]</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" md="4">
+                    <MudTextField @bind-Value="_form.Title" Label="@L["title", "Title"]" Variant="Variant.Outlined" Required="true" />
+                </MudItem>
+                <MudItem xs="12" md="3">
+                    <MudDatePicker Date="_start" DateChanged="OnStartChanged" Label="@L["contracts.start", "Starts"]" Variant="Variant.Outlined" Required="true" />
+                </MudItem>
+                <MudItem xs="12" md="3">
+                    <MudDatePicker Date="_end" DateChanged="OnEndChanged" Label="@L["contracts.end", "Ends"]" Variant="Variant.Outlined" Required="true" />
+                </MudItem>
+                <MudItem xs="12" md="3">
+                    <MudStack Row="true" Spacing="1" Class="mt-2">
+                        <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="@(() => ApplyTerm(1))">@L["contracts.term.1", "1 year"]</MudButton>
+                        <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="@(() => ApplyTerm(5))">@L["contracts.term.5", "5 years"]</MudButton>
+                    </MudStack>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                        @string.Format(L["contracts.max_installments", "Monthly payments allowed: {0}."], MaxInstallments)
+                    </MudText>
+                </MudItem>
+                <MudItem xs="12" md="3">
+                    <MudTextField @bind-Value="_form.ExternalReference" Label="@L["contracts.reference", "External reference"]" Variant="Variant.Outlined" />
+                </MudItem>
+                @if (_form.Kind == (byte)AgencyContractKind.Domain || _form.Kind == (byte)AgencyContractKind.Hosting)
+                {
+                    <MudItem xs="12" md="4">
+                        <MudTextField @bind-Value="_form.DomainName" Label="@L["contracts.domain", "Domain name"]" Variant="Variant.Outlined" />
+                    </MudItem>
+                }
+                @if (_form.Kind == (byte)AgencyContractKind.WebsiteBuild)
+                {
+                    <MudItem xs="12" md="4">
+                        <MudSwitch T="bool" @bind-Value="_form.IncludeSupport" Color="Color.Primary" Label="@L["contracts.support", "Includes support"]" />
+                    </MudItem>
+                    @if (_form.IncludeSupport)
+                    {
+                        <MudItem xs="12" md="4">
+                            <MudDatePicker Date="_supportEnd" DateChanged="OnSupportChanged" Label="@L["contracts.support_end", "Support ends"]" Variant="Variant.Outlined" />
+                        </MudItem>
+                    }
+                }
+                <MudItem xs="12" md="3">
+                    <MudNumericField T="decimal" @bind-Value="_form.SaleAmount" Label="@L["contracts.billed", "Billed"]" Variant="Variant.Outlined" Min="0" />
+                </MudItem>
+                <MudItem xs="12" md="2">
+                    <MudSelect T="string" @bind-Value="_form.SaleCurrencyCode" Label="@L["currency", "Currency"]" Variant="Variant.Outlined">
+                        @foreach (var c in _currencies)
+                        {
+                            <MudSelectItem T="string" Value="@c.CurrencyCode">@c.CurrencyCode</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" md="3">
+                    <MudNumericField T="decimal" @bind-Value="_form.CostAmount" Label="@L["contracts.cost", "Our cost"]" Variant="Variant.Outlined" Min="0" />
+                </MudItem>
+                <MudItem xs="12" md="2">
+                    <MudSelect T="string" @bind-Value="_form.CostCurrencyCode" Label="@L["contracts.cost_currency", "Cost currency"]" Variant="Variant.Outlined">
+                        @foreach (var c in _currencies)
+                        {
+                            <MudSelectItem T="string" Value="@c.CurrencyCode">@c.CurrencyCode</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                @if (!SameCurrency)
+                {
+                    <MudItem xs="12" md="4">
+                        <MudNumericField T="decimal" Value="_costInSale" ValueChanged="OnCostInSale" Label="@L["contracts.cost_in_sale", "Cost in the billed currency"]" Variant="Variant.Outlined" Min="0" HelperText="@L["contracts.cost_in_sale.help", "Example: domain cost 12 USD, billed 5000000 IRR. Enter 5000000 here, or the rate below."]" />
+                    </MudItem>
+                    <MudItem xs="12" md="3">
+                        <MudNumericField T="decimal" @bind-Value="_form.FxRateToSale" Label="@L["contracts.fx", "Sale units per 1 cost unit"]" Variant="Variant.Outlined" Min="0" />
+                    </MudItem>
+                }
+                <MudItem xs="12" md="3">
+                    <MudText Typo="Typo.subtitle2" Class="mt-4">@L["contracts.profit", "Profit"]: @Profit.ToString("0.##") @_form.SaleCurrencyCode</MudText>
+                </MudItem>
+                <MudItem xs="12" md="2">
+                    <MudNumericField T="int" @bind-Value="_form.PaymentNoticeDays" Label="@L["contracts.payment_notice", "Payment notice (days)"]" Variant="Variant.Outlined" Min="1" Max="90" />
+                </MudItem>
+                <MudItem xs="12" md="2">
+                    <MudNumericField T="int" @bind-Value="_form.RenewalNoticeDays" Label="@L["contracts.renewal_notice", "End notice (days)"]" Variant="Variant.Outlined" Min="1" Max="365" />
+                </MudItem>
+                <MudItem xs="12" md="3">
+                    <MudSwitch T="bool" @bind-Value="_form.ReportToTax" Color="Color.Primary" Label="@L["contracts.report_tax", "Report to tax"]" />
+                </MudItem>
+                <MudItem xs="12" md="3">
+                    <MudSwitch T="bool" @bind-Value="_form.SettleCostOnActivate" Color="Color.Primary" Label="@L["contracts.settle_cost", "Supplier cost already paid"]" />
+                </MudItem>
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_form.Notes" Label="@L["notes", "Notes"]" Variant="Variant.Outlined" Lines="3" />
+                </MudItem>
+            </MudGrid>
+
+            <MudStack Row="true" AlignItems="AlignItems.End" Spacing="2" Class="mt-4 flex-wrap">
+                <MudNumericField T="int" @bind-Value="_monthlyCount" Label="@L["contracts.installment_count", "Monthly installments"]" Variant="Variant.Outlined" Min="1" Max="@Math.Max(1, MaxInstallments)" Style="max-width:220px" />
+                <MudButton Variant="Variant.Outlined" OnClick="GenerateMonthly">@L["contracts.generate", "Generate schedule"]</MudButton>
+            </MudStack>
+            <MudSimpleTable Dense="true" Hover="true" Class="mt-2">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>@L["contracts.due", "Due"]</th>
+                        <th>@L["amount", "Amount"]</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var i = 0; i < _form.Installments.Count; i++)
+                    {
+                        var index = i;
+                        var row = _form.Installments[index];
+                        <tr>
+                            <td>@(index + 1)</td>
+                            <td style="min-width:180px">
+                                <MudDatePicker Date="@row.DueDate.ToDateTime(TimeOnly.MinValue)" DateChanged="@(d => row.DueDate = d is null ? row.DueDate : DateOnly.FromDateTime(d.Value))" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                            </td>
+                            <td style="min-width:160px">
+                                <MudNumericField T="decimal" @bind-Value="row.Amount" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" />
+                            </td>
+                            <td>
+                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => _form.Installments.RemoveAt(index))" />
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+            <MudText Typo="Typo.caption" Class="mt-1">
+                @L["contracts.installment_sum", "Installment total"]: @_form.Installments.Sum(i => i.Amount).ToString("0.##")
+                / @_form.SaleAmount.ToString("0.##")
+            </MudText>
+            <MudButton Class="mt-2" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Add" OnClick="AddInstallment">
+                @L["contracts.add_installment", "Add installment"]
+            </MudButton>
+
+            <MudStack Row="true" Spacing="2" Class="mt-4">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="SaveAsync">
+                    @L["contracts.save_draft", "Save draft"]
+                </MudButton>
+            </MudStack>
+        </MudPaper>
+    }
+
+    @if (_detail is not null)
+    {
+        <MudPaper Elevation="0" Class="app-card rounded-lg pa-4 mb-4">
+            <MudStack Row="true" Spacing="2" Class="mb-3 flex-wrap">
+                <MudChip T="string" Color="Color.Primary">@L[$"contracts.kind.{_detail.Kind}", AgencyContractText.KindName(_detail.Kind)]</MudChip>
+                <MudChip T="string">@L[$"contracts.status.{_detail.Status}", AgencyContractText.StatusName(_detail.Status)]</MudChip>
+                @if (_detail.IncludeSupport && _detail.SupportEndDate is DateOnly support)
+                {
+                    <MudChip T="string" Color="Color.Info">@L["contracts.support", "Includes support"] @support.ToString("yyyy-MM-dd")</MudChip>
+                }
+            </MudStack>
+            @if (_form is null)
+            {
+                <MudGrid Spacing="2" Class="mb-3">
+                    <MudItem xs="12" md="4"><MudText>@L["title", "Title"]: @_detail.Title</MudText></MudItem>
+                    <MudItem xs="12" md="4"><MudText>@L["contracts.term", "Term"]: @_detail.StartDate.ToString("yyyy-MM-dd") → @_detail.EndDate.ToString("yyyy-MM-dd")</MudText></MudItem>
+                    <MudItem xs="12" md="4"><MudText>@L["contracts.billed", "Billed"]: @_detail.SaleAmount.ToString("0.##") @_detail.SaleCurrencyCode</MudText></MudItem>
+                    <MudItem xs="12" md="4"><MudText>@L["contracts.paid", "Paid"]: @_detail.PaidAmount.ToString("0.##")</MudText></MudItem>
+                    <MudItem xs="12" md="4"><MudText>@L["contracts.remaining", "Remaining"]: @_detail.RemainingAmount.ToString("0.##")</MudText></MudItem>
+                    @if (_detail.WaivedAmount > 0)
+                    {
+                        <MudItem xs="12" md="4"><MudText>@L["contracts.waived", "Waived"]: @_detail.WaivedAmount.ToString("0.##")</MudText></MudItem>
+                    }
+                    @if (_detail.ShowEconomics)
+                    {
+                        <MudItem xs="12" md="4">
+                            <MudText>@L["contracts.cost", "Our cost"]: @_detail.CostAmount?.ToString("0.####") @_detail.CostCurrencyCode
+                                @if (_detail.CostCurrencyCode != _detail.SaleCurrencyCode)
+                                {
+                                    <span> (@_detail.CostInSaleCurrency?.ToString("0.##") @_detail.SaleCurrencyCode)</span>
+                                }
+                            </MudText>
+                        </MudItem>
+                        <MudItem xs="12" md="4"><MudText>@L["contracts.profit", "Profit"]: @_detail.ProfitAmount?.ToString("0.##") @_detail.SaleCurrencyCode</MudText></MudItem>
+                        <MudItem xs="12" md="4">
+                            <MudText>@L["contracts.cost_settled", "Supplier cost settled"]: @(_detail.CostSettled ? L["yes", "Yes"] : L["no", "No"])</MudText>
+                        </MudItem>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_detail.DomainName))
+                    {
+                        <MudItem xs="12" md="4"><MudText>@L["contracts.domain", "Domain name"]: @_detail.DomainName</MudText></MudItem>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_detail.Notes))
+                    {
+                        <MudItem xs="12"><MudText>@_detail.Notes</MudText></MudItem>
+                    }
+                </MudGrid>
+            }
+
+            @if (_isMaster && _detail.ShowEconomics)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+                    @L["contracts.books", "Activating posts income and cost on website 1 (accounts receivable, agency contract income, agency contract cost). Each payment posts cash against the receivable. Profit and loss picks this up from those accounts."]
+                </MudAlert>
+            }
+
+            <MudSimpleTable Dense="true" Hover="true">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>@L["contracts.due", "Due"]</th>
+                        <th class="text-end">@L["amount", "Amount"]</th>
+                        <th class="text-end">@L["contracts.paid", "Paid"]</th>
+                        <th class="text-end">@L["contracts.remaining", "Remaining"]</th>
+                        <th>@L["status", "Status"]</th>
+                        @if (_isMaster && _detail.Status == (byte)AgencyContractStatus.Active)
+                        {
+                            <th>@L["contracts.record_payment", "Record payment"]</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in _detail.Installments)
+                    {
+                        <tr>
+                            <td>@row.Sequence</td>
+                            <td>@row.DueDate.ToString("yyyy-MM-dd")</td>
+                            <td class="text-end">@row.Amount.ToString("0.##")</td>
+                            <td class="text-end">@row.PaidAmount.ToString("0.##")</td>
+                            <td class="text-end">@row.RemainingAmount.ToString("0.##")</td>
+                            <td>@L[$"contracts.installment.{row.Status}", AgencyContractText.InstallmentStatusName(row.Status)]</td>
+                            @if (_isMaster && _detail.Status == (byte)AgencyContractStatus.Active)
+                            {
+                                <td>
+                                    @if (row.RemainingAmount > 0 && row.Status != (byte)AgencyInstallmentStatus.Waived)
+                                    {
+                                        <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                                            <MudNumericField T="decimal" Value="PayAmount(row)" ValueChanged="@(v => _payments[row.AgencyContractInstallmentID] = v)"
+                                                             Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" Style="max-width:140px" />
+                                            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy"
+                                                       OnClick="@(() => PayAsync(row))">@L["contracts.pay", "Pay"]</MudButton>
+                                            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Warning" Disabled="_busy"
+                                                       OnClick="@(() => WaiveAsync(row))">@L["contracts.waive", "Waive"]</MudButton>
+                                        </MudStack>
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+
+            @if (_isMaster)
+            {
+                <MudStack Row="true" Spacing="2" Class="mt-4 flex-wrap">
+                    @if (_detail.Status == (byte)AgencyContractStatus.Draft)
+                    {
+                        <MudButton Variant="Variant.Filled" Color="Color.Success" Disabled="_busy" OnClick="ActivateAsync">
+                            @L["contracts.activate", "Activate and post to the books"]
+                        </MudButton>
+                    }
+                    @if (_detail.Status == (byte)AgencyContractStatus.Active && _detail.ShowEconomics && !_detail.CostSettled && (_detail.CostInSaleCurrency ?? 0) > 0)
+                    {
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="_busy" OnClick="SettleCostAsync">
+                            @L["contracts.settle_cost_now", "Mark supplier cost paid"]
+                        </MudButton>
+                    }
+                    @if (_detail.Status == (byte)AgencyContractStatus.Draft || _detail.Status == (byte)AgencyContractStatus.Active)
+                    {
+                        <MudTextField @bind-Value="_cancelReason" Label="@L["contracts.cancel_reason", "Cancel reason"]" Variant="Variant.Outlined" Style="max-width:280px" />
+                        <MudButton Variant="Variant.Outlined" Color="Color.Error" Disabled="_busy" OnClick="CancelAsync">
+                            @L["contracts.cancel", "Cancel contract"]
+                        </MudButton>
+                    }
+                </MudStack>
+            }
+        </MudPaper>
+
+        <RecordAttachmentsPanel WebsiteId="AppConstants.MasterWebsiteId"
+                                EntityType="@AgencyContractText.AttachmentEntityType"
+                                EntityId="_detail.AgencyContractID"
+                                CanEdit="_isMaster"
+                                Title="@L["contracts.files", "Contract files"]" />
+    }
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private bool _loading = true;
+    private bool _busy;
+    private bool _isMaster;
+    private int _viewerWebsiteId;
+    private int _memberId;
+    private AgencyContractDetail? _detail;
+    private AgencyContractSaveRequest? _form;
+    private DateTime? _start;
+    private DateTime? _end;
+    private DateTime? _supportEnd;
+    private decimal _costInSale;
+    private bool _costInSaleSet;
+    private int _monthlyCount = 11;
+    private string? _cancelReason;
+    private List<Website> _websites = new();
+    private List<Currency> _currencies = new();
+    private readonly Dictionary<int, decimal> _payments = new();
+
+    private bool SameCurrency => _form is not null
+        && string.Equals(_form.SaleCurrencyCode, _form.CostCurrencyCode, StringComparison.OrdinalIgnoreCase);
+
+    private decimal Profit
+    {
+        get
+        {
+            if (_form is null) return 0;
+            var cost = SameCurrency ? _form.CostAmount : (_costInSaleSet ? _costInSale : _form.CostAmount * _form.FxRateToSale);
+            return _form.SaleAmount - cost;
+        }
+    }
+
+    private int MaxInstallments =>
+        _start is DateTime start && _end is DateTime end && end.Date > start.Date
+            ? AgencyContractSchedule.MaxMonthlyInstallments(DateOnly.FromDateTime(start), DateOnly.FromDateTime(end))
+            : 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await L.EnsureLoadedAsync();
+        var user = (await AuthState.GetAuthenticationStateAsync()).User;
+        _isMaster = user.HasClaim(AdminClaimTypes.Master, "true");
+        int.TryParse(user.FindFirst(AdminClaimTypes.WebsiteId)?.Value, out _viewerWebsiteId);
+        int.TryParse(user.FindFirst(AdminClaimTypes.MemberId)?.Value, out _memberId);
+        if (_isMaster)
+        {
+            _websites = (await WebsiteService.GetAllAsync()).Where(w => w.WebsiteID != AppConstants.MasterWebsiteId).OrderBy(w => w.TradeName).ToList();
+            _currencies = await Currencies.GetAllAsync();
+        }
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        if (Id > 0)
+        {
+            _detail = await Contracts.GetAsync(Id, _viewerWebsiteId, _isMaster);
+            if (_detail is { Editable: true })
+                FillForm(_detail);
+            else
+                _form = null;
+        }
+        else if (_isMaster)
+        {
+            var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Nav.Uri).Query);
+            var websiteId = _websites.FirstOrDefault()?.WebsiteID ?? 0;
+            if (query.TryGetValue("websiteId", out var raw) && int.TryParse(raw, out var parsed)
+                && _websites.Any(w => w.WebsiteID == parsed))
+                websiteId = parsed;
+            var site = _websites.FirstOrDefault(w => w.WebsiteID == websiteId);
+            var currency = site?.DefaultCurrencyCode ?? _currencies.FirstOrDefault()?.CurrencyCode ?? "USD";
+            var start = DateOnly.FromDateTime(DateTime.Today);
+            _form = new AgencyContractSaveRequest
+            {
+                ClientWebsiteID = websiteId,
+                Kind = (byte)AgencyContractKind.WebsiteBuild,
+                SaleCurrencyCode = currency,
+                CostCurrencyCode = currency,
+                PaymentNoticeDays = AgencyContractSchedule.DefaultPaymentNoticeDays,
+                RenewalNoticeDays = AgencyContractSchedule.DefaultRenewalNoticeDays,
+                ReportToTax = true,
+                StartDate = start,
+                EndDate = start.AddYears(1),
+            };
+            _start = start.ToDateTime(TimeOnly.MinValue);
+            _end = start.AddYears(1).ToDateTime(TimeOnly.MinValue);
+            _monthlyCount = Math.Max(1, MaxInstallments);
+            _detail = null;
+        }
+        _loading = false;
+    }
+
+    private void FillForm(AgencyContractDetail detail)
+    {
+        _form = new AgencyContractSaveRequest
+        {
+            AgencyContractID = detail.AgencyContractID,
+            ClientWebsiteID = detail.ClientWebsiteID,
+            Kind = detail.Kind,
+            Title = detail.Title,
+            StartDate = detail.StartDate,
+            EndDate = detail.EndDate,
+            SaleAmount = detail.SaleAmount,
+            SaleCurrencyCode = detail.SaleCurrencyCode,
+            CostAmount = detail.CostAmount ?? 0,
+            CostCurrencyCode = detail.CostCurrencyCode ?? detail.SaleCurrencyCode,
+            FxRateToSale = detail.FxRateToSale ?? 1,
+            CostInSaleCurrency = detail.CostInSaleCurrency,
+            IncludeSupport = detail.IncludeSupport,
+            SupportEndDate = detail.SupportEndDate,
+            TermYears = detail.TermYears,
+            DomainName = detail.DomainName,
+            ExternalReference = detail.ExternalReference,
+            Notes = detail.Notes,
+            PaymentNoticeDays = detail.PaymentNoticeDays,
+            RenewalNoticeDays = detail.RenewalNoticeDays,
+            ReportToTax = detail.ReportToTax,
+            Installments = detail.Installments.Select(i => new AgencyInstallmentInput
+            {
+                DueDate = i.DueDate,
+                Amount = i.Amount,
+                Note = i.Note,
+            }).ToList(),
+        };
+        _start = detail.StartDate.ToDateTime(TimeOnly.MinValue);
+        _end = detail.EndDate.ToDateTime(TimeOnly.MinValue);
+        _supportEnd = detail.SupportEndDate?.ToDateTime(TimeOnly.MinValue);
+        _costInSale = detail.CostInSaleCurrency ?? 0;
+        _costInSaleSet = detail.CostCurrencyCode != detail.SaleCurrencyCode;
+        _monthlyCount = Math.Max(1, detail.Installments.Count);
+    }
+
+    private void OnStartChanged(DateTime? value)
+    {
+        _start = value;
+        if (_form is not null && value is DateTime date)
+            _form.StartDate = DateOnly.FromDateTime(date);
+    }
+
+    private void OnEndChanged(DateTime? value)
+    {
+        _end = value;
+        if (_form is not null && value is DateTime date)
+        {
+            _form.EndDate = DateOnly.FromDateTime(date);
+            _form.TermYears = null;
+        }
+    }
+
+    private void OnSupportChanged(DateTime? value)
+    {
+        _supportEnd = value;
+        if (_form is not null)
+            _form.SupportEndDate = value is DateTime date ? DateOnly.FromDateTime(date) : null;
+    }
+
+    private void OnCostInSale(decimal value)
+    {
+        _costInSale = value;
+        _costInSaleSet = true;
+        if (_form is not null)
+            _form.CostInSaleCurrency = value;
+    }
+
+    private void ApplyTerm(byte years)
+    {
+        if (_form is null || _start is not DateTime start) return;
+        var end = DateOnly.FromDateTime(start).AddYears(years);
+        _end = end.ToDateTime(TimeOnly.MinValue);
+        _form.EndDate = end;
+        _form.TermYears = years;
+        _monthlyCount = Math.Max(1, MaxInstallments);
+    }
+
+    private void GenerateMonthly()
+    {
+        if (_form is null) return;
+        try
+        {
+            var rows = AgencyContractSchedule.BuildMonthly(_form.StartDate, _form.EndDate, _monthlyCount, _form.SaleAmount);
+            _form.Installments = rows.Select(r => new AgencyInstallmentInput { DueDate = r.Due, Amount = r.Amount }).ToList();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+    }
+
+    private void AddInstallment()
+    {
+        if (_form is null) return;
+        var due = _form.Installments.Count == 0
+            ? _form.StartDate.AddMonths(1)
+            : _form.Installments.Max(i => i.DueDate).AddMonths(1);
+        if (due >= _form.EndDate)
+            due = _form.EndDate.AddDays(-1);
+        _form.Installments.Add(new AgencyInstallmentInput { DueDate = due, Amount = 0 });
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_form is null) return;
+        if (!SameCurrency && _costInSaleSet)
+            _form.CostInSaleCurrency = _costInSale;
+        else if (SameCurrency)
+            _form.CostInSaleCurrency = null;
+        _busy = true;
+        var result = await Contracts.SaveDraftAsync(_form, _memberId);
+        _busy = false;
+        if (!result.Success)
+        {
+            Snackbar.Add(result.Error ?? L["save_failed", "Save failed"], Severity.Error);
+            return;
+        }
+        Snackbar.Add(L["contracts.draft_saved", "Draft saved."], Severity.Success);
+        if (Id == 0)
+            Nav.NavigateTo($"/finance/contracts/{result.AgencyContractId}");
+        else
+        {
+            Id = result.AgencyContractId;
+            await LoadAsync();
+        }
+    }
+
+    private async Task ActivateAsync()
+    {
+        if (_detail is null) return;
+        _busy = true;
+        var result = await Contracts.ActivateAsync(_detail.AgencyContractID, _memberId, _form?.SettleCostOnActivate ?? false);
+        _busy = false;
+        if (!result.Success)
+        {
+            Snackbar.Add(result.Error ?? L["save_failed", "Save failed"], Severity.Error);
+            return;
+        }
+        if (!string.IsNullOrWhiteSpace(result.Error))
+            Snackbar.Add(result.Error, Severity.Warning);
+        else
+            Snackbar.Add(L["contracts.activated", "Contract is active and posted to website 1's books."], Severity.Success);
+        await LoadAsync();
+    }
+
+    private decimal PayAmount(AgencyContractInstallmentDto row) =>
+        _payments.TryGetValue(row.AgencyContractInstallmentID, out var amount) && amount > 0 ? amount : row.RemainingAmount;
+
+    private async Task PayAsync(AgencyContractInstallmentDto row)
+    {
+        _busy = true;
+        var result = await Contracts.RecordPaymentAsync(row.AgencyContractInstallmentID, PayAmount(row), DateOnly.FromDateTime(DateTime.Today), null, _memberId);
+        _busy = false;
+        if (!result.Success)
+            Snackbar.Add(result.Error ?? L["save_failed", "Save failed"], Severity.Error);
+        else
+        {
+            Snackbar.Add(L["contracts.payment_saved", "Payment posted to website 1's books."], Severity.Success);
+            await LoadAsync();
+        }
+    }
+
+    private async Task WaiveAsync(AgencyContractInstallmentDto row)
+    {
+        _busy = true;
+        var result = await Contracts.WaiveRemainingAsync(row.AgencyContractInstallmentID, _memberId, null);
+        _busy = false;
+        if (!result.Success)
+            Snackbar.Add(result.Error ?? L["save_failed", "Save failed"], Severity.Error);
+        else
+            await LoadAsync();
+    }
+
+    private async Task SettleCostAsync()
+    {
+        if (_detail is null) return;
+        _busy = true;
+        var result = await Contracts.SettleCostAsync(_detail.AgencyContractID, DateOnly.FromDateTime(DateTime.Today), _memberId);
+        _busy = false;
+        if (!result.Success)
+            Snackbar.Add(result.Error ?? L["save_failed", "Save failed"], Severity.Error);
+        else
+        {
+            Snackbar.Add(L["contracts.cost_posted", "Supplier cost posted."], Severity.Success);
+            await LoadAsync();
+        }
+    }
+
+    private async Task CancelAsync()
+    {
+        if (_detail is null) return;
+        _busy = true;
+        var result = await Contracts.CancelAsync(_detail.AgencyContractID, _memberId, _cancelReason);
+        _busy = false;
+        if (!result.Success)
+            Snackbar.Add(result.Error ?? L["save_failed", "Save failed"], Severity.Error);
+        else
+        {
+            Snackbar.Add(L["contracts.cancelled", "Contract cancelled."], Severity.Success);
+            await LoadAsync();
+        }
+    }
+}

@@ -2743,6 +2743,34 @@ window.DOCS_ADMIN = {
           related: ["vendors", "suppliers", "tax", "bank-accounts"],
         },
         {
+          id: "contracts",
+          title: { en: "Agency contracts", fa: "قراردادهای آژانس" },
+          adminPath: "/finance/contracts",
+          summary: {
+            en: "Contracts website 1 sells to each client site: build (with optional support), maintenance, hosting, domain, content, SEO, custom work, ads, training, SSL, backup, consulting, or other. Files stay on website 1. Client sites see the bill, payments, and the remainder only.",
+            fa: "قراردادهایی که وب‌سایت ۱ برای هر سایت مشتری می‌فروشد: ساخت (با پشتیبانی اختیاری)، نگهداری، هاست، دامنه، محتوا، سئو، توسعه، تبلیغات، آموزش، SSL، پشتیبان، مشاوره یا سایر. فایل‌ها روی وب‌سایت ۱ می‌مانند. سایت مشتری فقط مبلغ، پرداخت و مانده را می‌بیند.",
+          },
+          purpose: {
+            en: "Track what was charged, what the agency paid (for example 12 USD), and the profit in the sale currency. Activation posts income and cost to website 1's ledger and journals so profit and loss includes them. Installments must end before the contract: a one-year term allows at most 11 monthly payments. One week before each due date, and again on the due date and once if overdue, the client site and website 1 finance receive an in-app notification and an email. Contract end (default 30 days and again at 7 days) does the same.",
+            fa: "مبلغ گرفته‌شده، هزینهٔ آژانس (مثلاً ۱۲ دلار) و سود به ارز فروش ثبت می‌شود. فعال‌سازی، درآمد و هزینه را در دفتر و سند حسابداری وب‌سایت ۱ می‌نشاند تا سود و زیان آن را نشان دهد. آخرین قسط باید قبل از پایان قرارداد باشد؛ قرارداد یک‌ساله حداکثر ۱۱ قسط ماهانه دارد. یک هفته قبل از هر سررسید، روز سررسید، و یک‌بار در صورت تأخیر، برای سایت مشتری و مالی وب‌سایت ۱ نوتیف و ایمیل می‌رود. نزدیک پایان قرارداد (پیش‌فرض ۳۰ روز و دوباره ۷ روز) هم همین‌طور.",
+          },
+          howTo: [
+            {
+              en: "Create the website, then you land on New contract. Or open Finance → Contracts, or the description icon on the website list.",
+              fa: "سایت را بسازید تا فرم قرارداد باز شود. یا از مالی → قراردادها، یا آیکن روی فهرست وب‌سایت‌ها.",
+            },
+            {
+              en: "Enter the billed amount and currency, the supplier cost and its currency, and the cost in the billed currency when they differ. Generate the monthly schedule or add rows by hand. Save draft, attach the signed files, then Activate.",
+              fa: "مبلغ و ارز فروش، هزینهٔ تأمین‌کننده و ارز آن، و در صورت تفاوت ارز، هزینه به ارز فروش را وارد کنید. برنامهٔ ماهانه بسازید یا ردیف دستی بگذارید. پیش‌نویس را ذخیره کنید، فایل امضاشده را پیوست کنید، سپس فعال کنید.",
+            },
+            {
+              en: "Record each receipt on the installment. Mark the supplier cost paid when the registrar or host is paid. Waive a remainder only when you will not collect it. Cancelling an unpaid contract reverses the journal.",
+              fa: "هر وصول را روی قسط ثبت کنید. وقتی به رجیسترار یا هاست پرداخت شد، هزینهٔ تأمین‌کننده را تسویه‌شده علامت بزنید. بخشش مانده فقط وقتی است که وصول نمی‌کنید. لغو قراردادِ بدون پرداخت، سند را برمی‌گرداند.",
+            },
+          ],
+          related: ["websites", "ledger"],
+        },
+        {
           id: "payroll",
           title: { en: "Payroll", fa: "حقوق و دستمزد" },
           adminPath: "/hr/payroll",

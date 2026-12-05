@@ -31,4 +31,10 @@ public enum AdminNotificationType : byte
 
     /// <summary>A visitor submitted a comment on a post or a page.</summary>
     ContentComment = 17,
+
+    /// <summary>An agency-contract installment is coming due, is due today, or is overdue.</summary>
+    AgencyContractPayment = 18,
+
+    /// <summary>An agency contract, or its included support window, is near its end date.</summary>
+    AgencyContractExpiring = 19,
 }
