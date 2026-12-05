@@ -103,6 +103,29 @@ public class AgencyContractGlProjectorTests : IDisposable
     }
 
     [Fact]
+    public async Task Recognition_SeparatesFinancingAndTaxFromServiceIncome()
+    {
+        _context.ChartOfAccounts.Add(new ChartOfAccount { WebsiteID = 1, Code = "4510", Name = "Financing", AccountType = (byte)GlAccountType.Income, IsActive = true, IsSystem = true });
+        _context.ChartOfAccounts.Add(new ChartOfAccount { WebsiteID = 1, Code = "2200", Name = "Tax", AccountType = (byte)GlAccountType.Liability, IsActive = true, IsSystem = true });
+        await _context.SaveChangesAsync();
+
+        var group = Guid.NewGuid();
+        AddRow(group, FinancialTransactionTypes.AgencyContractRevenue, 5_000_000m);
+        AddRow(group, FinancialTransactionTypes.AgencyContractFinancing, 150_000m);
+        AddRow(group, FinancialTransactionTypes.AgencyContractTax, 450_000m);
+        await _context.SaveChangesAsync();
+
+        await _projector.ProjectEventGroupAsync(1, group);
+
+        var ar = Account("1300");
+        _lines.Where(l => l.ChartOfAccountID == ar).Sum(l => l.Debit).Should().Be(5_600_000m);
+        _lines.Should().Contain(l => l.ChartOfAccountID == Account("4500") && l.Credit == 5_000_000m);
+        _lines.Should().Contain(l => l.ChartOfAccountID == Account("4510") && l.Credit == 150_000m);
+        _lines.Should().Contain(l => l.ChartOfAccountID == Account("2200") && l.Credit == 450_000m);
+        _lines.Sum(l => l.Debit).Should().Be(_lines.Sum(l => l.Credit));
+    }
+
+    [Fact]
     public async Task Receipt_PostsCashAgainstReceivable()
     {
         var group = Guid.NewGuid();

@@ -31,6 +31,21 @@ public interface IAgencyContractService
     Task<(bool Success, string? Error)> SettleCostAsync(
         int agencyContractId, DateOnly paidOn, int memberId, CancellationToken ct = default);
 
-    /// <summary>Sends payment, expiry, and support reminders that are due. Safe to run more than once.</summary>
+    /// <summary>Confirms the next term's price so client expiry notices may start and the admin nag stops.</summary>
+    Task<(bool Success, string? Error)> SetRenewalPriceAsync(
+        AgencyRenewalPriceRequest request, int memberId, CancellationToken ct = default);
+
+    /// <summary>Opens the next term at the confirmed price and stops reminders on this contract.</summary>
+    Task<(bool Success, string? Error, int AgencyContractId)> RenewAsync(
+        int agencyContractId, int memberId, CancellationToken ct = default);
+
+    Task<IReadOnlyList<AgencyContractTariffDto>> ListTariffsAsync(CancellationToken ct = default);
+
+    Task<(bool Success, string? Error, int TariffId)> SaveTariffAsync(
+        AgencyContractTariffDto tariff, CancellationToken ct = default);
+
+    Task<(bool Success, string? Error)> DeleteTariffAsync(int tariffId, CancellationToken ct = default);
+
+    /// <summary>Sends payment, price, expiry, and support reminders that are due. Safe to run more than once a day.</summary>
     Task SweepRemindersAsync(CancellationToken ct = default);
 }

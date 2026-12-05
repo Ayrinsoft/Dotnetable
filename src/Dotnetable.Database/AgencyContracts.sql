@@ -22,6 +22,18 @@ CREATE TABLE [dbo].[AgencyContracts] (
     [PaymentNoticeDays]         INT             CONSTRAINT [DF_AgencyContracts_PaymentNoticeDays] DEFAULT ((7)) NOT NULL,
     [RenewalNoticeDays]         INT             CONSTRAINT [DF_AgencyContracts_RenewalNoticeDays] DEFAULT ((30)) NOT NULL,
     [ReportToTax]               BIT             CONSTRAINT [DF_AgencyContracts_ReportToTax] DEFAULT (CONVERT([bit],(1))) NOT NULL,
+    [ChargeInstallmentInterest] BIT             CONSTRAINT [DF_AgencyContracts_ChargeInstallmentInterest] DEFAULT (CONVERT([bit],(1))) NOT NULL,
+    [InterestRate]              DECIMAL (9, 6)  CONSTRAINT [DF_AgencyContracts_InterestRate] DEFAULT ((0.03)) NOT NULL,
+    [FinancingAmount]           DECIMAL (18, 2) CONSTRAINT [DF_AgencyContracts_FinancingAmount] DEFAULT ((0)) NOT NULL,
+    [TaxAmount]                 DECIMAL (18, 2) CONSTRAINT [DF_AgencyContracts_TaxAmount] DEFAULT ((0)) NOT NULL,
+    [PricesIncludeTax]          BIT             CONSTRAINT [DF_AgencyContracts_PricesIncludeTax] DEFAULT (CONVERT([bit],(0))) NOT NULL,
+    [RenewalSaleAmount]         DECIMAL (18, 2) NULL,
+    [RenewalSaleCurrencyCode]   CHAR (3)        NULL,
+    [RenewalCostAmount]         DECIMAL (18, 4) NULL,
+    [RenewalCostCurrencyCode]   CHAR (3)        NULL,
+    [RenewalCostInSaleCurrency] DECIMAL (18, 2) NULL,
+    [RenewalPriceSetAt]         DATETIME        NULL,
+    [RenewedFromContractID]     INT             NULL,
     [RecognitionEventGroupId]   UNIQUEIDENTIFIER NULL,
     [CostPaymentEventGroupId]   UNIQUEIDENTIFIER NULL,
     [CostSettledAt]             DATETIME        NULL,
@@ -34,7 +46,8 @@ CREATE TABLE [dbo].[AgencyContracts] (
     CONSTRAINT [FK_AgencyContracts_Websites] FOREIGN KEY ([ClientWebsiteID]) REFERENCES [dbo].[Websites] ([WebsiteID]),
     CONSTRAINT [FK_AgencyContracts_SaleCurrency] FOREIGN KEY ([SaleCurrencyCode]) REFERENCES [dbo].[Currencies] ([CurrencyCode]),
     CONSTRAINT [FK_AgencyContracts_CostCurrency] FOREIGN KEY ([CostCurrencyCode]) REFERENCES [dbo].[Currencies] ([CurrencyCode]),
-    CONSTRAINT [FK_AgencyContracts_Members] FOREIGN KEY ([CreatedByMemberID]) REFERENCES [dbo].[Members] ([MemberID])
+    CONSTRAINT [FK_AgencyContracts_Members] FOREIGN KEY ([CreatedByMemberID]) REFERENCES [dbo].[Members] ([MemberID]),
+    CONSTRAINT [FK_AgencyContracts_RenewedFrom] FOREIGN KEY ([RenewedFromContractID]) REFERENCES [dbo].[AgencyContracts] ([AgencyContractID])
 );
 GO
 

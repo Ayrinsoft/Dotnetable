@@ -13,7 +13,10 @@ public class AgencyContractReminder
     /// <summary><see cref="Enums.AgencyReminderKind"/>.</summary>
     public byte Kind { get; set; }
 
-    /// <summary>7 = one week before, 0 = on the day, 30 = renewal window, -1 = once overdue.</summary>
+    /// <summary>
+    /// Local calendar day number (<see cref="DateOnly.DayNumber"/>) of this send.
+    /// The unique index is one row per contract, installment, kind, and day, so the hourly job cannot mail twice the same day.
+    /// </summary>
     public int ThresholdDays { get; set; }
 
     public DateTime SentAt { get; set; }

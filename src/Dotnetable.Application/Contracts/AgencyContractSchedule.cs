@@ -10,6 +10,14 @@ public static class AgencyContractSchedule
     public const int DefaultPaymentNoticeDays = 7;
     public const int DefaultRenewalNoticeDays = 30;
 
+    /// <summary>Financing added to each installment: this rate times the principal still unpaid before that installment.</summary>
+    public const decimal DefaultInterestRate = 0.03m;
+
+    public readonly record struct PricedInstallment(DateOnly Due, decimal Principal, decimal Interest)
+    {
+        public decimal Amount => Principal + Interest;
+    }
+
     public static int MaxMonthlyInstallments(DateOnly start, DateOnly end)
     {
         if (end <= start) return 0;
@@ -88,4 +96,61 @@ public static class AgencyContractSchedule
         var converted = Math.Round(costAmount * fxRateToSale, 2, MidpointRounding.AwayFromZero);
         return (converted, fxRateToSale, null);
     }
+
+    /// <summary>
+    /// Adds financing on top of the principal. A single payment, or the switch off, stays at the principal.
+    /// Each later installment is the principal slice plus <paramref name="rate"/> of the principal still unpaid before it.
+    /// </summary>
+    public static IReadOnlyList<PricedInstallment> ApplyFinancing(
+        IReadOnlyList<(DateOnly Due, decimal Principal)> rows, bool chargeInterest, decimal rate = DefaultInterestRate)
+    {
+        var ordered = rows.OrderBy(r => r.Due).ToList();
+        var charge = chargeInterest && ordered.Count > 1 && rate > 0;
+        decimal outstanding = ordered.Sum(r => r.Principal);
+        var priced = new List<PricedInstallment>(ordered.Count);
+        foreach (var row in ordered)
+        {
+            var principal = RoundMoney(row.Principal);
+            var interest = charge ? RoundMoney(outstanding * rate) : 0m;
+            priced.Add(new PricedInstallment(row.Due, principal, interest));
+            outstanding = RoundMoney(outstanding - principal);
+        }
+        return priced;
+    }
+
+    /// <summary>
+    /// True on the first day inside the window, then every other day, and never twice on the same date.
+    /// The window is decided by the caller (through the due date, or until a price is set).
+    /// </summary>
+    public static bool DueForEveryOtherDay(bool inWindow, DateOnly today, DateOnly? lastSentOn)
+    {
+        if (!inWindow) return false;
+        if (lastSentOn is null) return true;
+        if (lastSentOn.Value == today) return false;
+        return today.DayNumber - lastSentOn.Value.DayNumber >= 2;
+    }
+
+    /// <summary>Splits <paramref name="total"/> across <paramref name="weights"/>. The last share absorbs the rounding remainder.</summary>
+    public static IReadOnlyList<decimal> Allocate(decimal total, IReadOnlyList<decimal> weights)
+    {
+        if (weights.Count == 0) return Array.Empty<decimal>();
+        var sum = weights.Sum();
+        if (total == 0 || sum == 0) return weights.Select(_ => 0m).ToList();
+        var shares = new List<decimal>(weights.Count);
+        decimal allocated = 0;
+        for (var i = 0; i < weights.Count; i++)
+        {
+            if (i == weights.Count - 1)
+                shares.Add(RoundMoney(total - allocated));
+            else
+            {
+                var part = RoundMoney(total * weights[i] / sum);
+                allocated += part;
+                shares.Add(part);
+            }
+        }
+        return shares;
+    }
+
+    public static decimal RoundMoney(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 }

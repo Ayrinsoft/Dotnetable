@@ -37,4 +37,7 @@ public enum AdminNotificationType : byte
 
     /// <summary>An agency contract, or its included support window, is near its end date.</summary>
     AgencyContractExpiring = 19,
+
+    /// <summary>Website 1 must set or confirm the next price of an agency contract.</summary>
+    AgencyContractPrice = 20,
 }

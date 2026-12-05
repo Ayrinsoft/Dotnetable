@@ -65,6 +65,37 @@ public class AgencyContract
 
     public bool ReportToTax { get; set; } = true;
 
+    /// <summary>When false, installments stay at the principal. A single payment never adds financing.</summary>
+    public bool ChargeInstallmentInterest { get; set; } = true;
+
+    /// <summary>Rate applied to the unpaid principal. 0 when financing is off. Frozen at save.</summary>
+    public decimal InterestRate { get; set; } = 0.03m;
+
+    /// <summary>Sum of installment financing. Income account 4510, not service revenue.</summary>
+    public decimal FinancingAmount { get; set; }
+
+    /// <summary>VAT frozen at activation from website 1's tax rates. Zero when tax is off or the contract is not reported.</summary>
+    public decimal TaxAmount { get; set; }
+
+    /// <summary>Copied from website 1 at activation so a later settings change does not rewrite this contract.</summary>
+    public bool PricesIncludeTax { get; set; }
+
+    public decimal? RenewalSaleAmount { get; set; }
+
+    public string? RenewalSaleCurrencyCode { get; set; }
+
+    public decimal? RenewalCostAmount { get; set; }
+
+    public string? RenewalCostCurrencyCode { get; set; }
+
+    public decimal? RenewalCostInSaleCurrency { get; set; }
+
+    /// <summary>Set when an admin, or a fixed tariff, confirmed the next term's price. Client expiry mail waits for this.</summary>
+    public DateTime? RenewalPriceSetAt { get; set; }
+
+    /// <summary>The previous contract this one continues. Null on a first term.</summary>
+    public int? RenewedFromContractID { get; set; }
+
     /// <summary>Ledger event that recognized income and cost on website 1. Null until activation.</summary>
     public Guid? RecognitionEventGroupId { get; set; }
 
@@ -82,6 +113,8 @@ public class AgencyContract
     public DateTime? CancelledAt { get; set; }
 
     public string? CancelReason { get; set; }
+
+    public virtual AgencyContract? RenewedFromContract { get; set; }
 
     public virtual Website ClientWebsite { get; set; } = null!;
 

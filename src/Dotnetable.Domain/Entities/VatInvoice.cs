@@ -22,6 +22,9 @@ public partial class VatInvoice
     /// <summary>Set when the invoice was issued from a sales order. One issued invoice per order.</summary>
     public int? OrderID { get; set; }
 
+    /// <summary>Set when the invoice was issued from an agency contract on website 1. One issued invoice per contract.</summary>
+    public int? AgencyContractID { get; set; }
+
     public string CurrencyCode { get; set; } = null!;
 
     public string? OurName { get; set; }
@@ -73,6 +76,8 @@ public partial class VatInvoice
     public virtual Website Website { get; set; } = null!;
 
     public virtual Order? Order { get; set; }
+
+    public virtual AgencyContract? AgencyContract { get; set; }
 
     public virtual Member? CreatedByMember { get; set; }
 

@@ -24,6 +24,7 @@ public sealed class AgencyContractListItem
     public string? CostCurrencyCode { get; init; }
     public decimal? CostInSaleCurrency { get; init; }
     public decimal? ProfitAmount { get; init; }
+    public decimal? FinancingAmount { get; init; }
 }
 
 public sealed class AgencyContractInstallmentDto
@@ -32,6 +33,9 @@ public sealed class AgencyContractInstallmentDto
     public int Sequence { get; init; }
     public DateOnly DueDate { get; init; }
     public decimal Amount { get; init; }
+    public decimal? PrincipalAmount { get; init; }
+    public decimal? InterestAmount { get; init; }
+    public decimal? TaxAmount { get; init; }
     public decimal PaidAmount { get; init; }
     public decimal RemainingAmount { get; init; }
     public byte Status { get; init; }
@@ -68,6 +72,17 @@ public sealed class AgencyContractDetail
     public int PaymentNoticeDays { get; init; }
     public int RenewalNoticeDays { get; init; }
     public bool ReportToTax { get; init; }
+    public bool ChargeInstallmentInterest { get; init; }
+    public decimal? FinancingAmount { get; init; }
+    public decimal? TaxAmount { get; init; }
+    public bool PricesIncludeTax { get; init; }
+    public decimal? RenewalSaleAmount { get; init; }
+    public string? RenewalSaleCurrencyCode { get; init; }
+    public decimal? RenewalCostAmount { get; init; }
+    public string? RenewalCostCurrencyCode { get; init; }
+    public decimal? RenewalCostInSaleCurrency { get; init; }
+    public bool RenewalPriceSet { get; init; }
+    public string? TaxInvoiceNumber { get; init; }
     public bool CostSettled { get; init; }
     public DateTime? CostSettledAt { get; init; }
     public decimal PaidAmount { get; init; }
@@ -108,8 +123,36 @@ public sealed class AgencyContractSaveRequest
     public int PaymentNoticeDays { get; set; } = 7;
     public int RenewalNoticeDays { get; set; } = 30;
     public bool ReportToTax { get; set; } = true;
+    public bool ChargeInstallmentInterest { get; set; } = true;
     public bool SettleCostOnActivate { get; set; }
     public List<AgencyInstallmentInput> Installments { get; set; } = new();
+}
+
+public sealed class AgencyRenewalPriceRequest
+{
+    public int AgencyContractID { get; set; }
+    public decimal SaleAmount { get; set; }
+    public string SaleCurrencyCode { get; set; } = "";
+    public decimal CostAmount { get; set; }
+    public string CostCurrencyCode { get; set; } = "";
+    public decimal? CostInSaleCurrency { get; set; }
+    public decimal FxRateToSale { get; set; }
+}
+
+public sealed class AgencyContractTariffDto
+{
+    public int AgencyContractTariffID { get; set; }
+    public byte Kind { get; set; }
+    public string Title { get; set; } = "";
+    public decimal SaleAmount { get; set; }
+    public string SaleCurrencyCode { get; set; } = "";
+    public decimal CostAmount { get; set; }
+    public string CostCurrencyCode { get; set; } = "";
+    public decimal? CostInSaleCurrency { get; set; }
+    public byte? TermYears { get; set; }
+    public bool IsFixed { get; set; }
+    public bool IsActive { get; set; } = true;
+    public string? Notes { get; set; }
 }
 
 public sealed class AgencyContractFilter

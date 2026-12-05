@@ -30,6 +30,7 @@ public static class AgencyContractText
         AgencyContractStatus.Active => "Active",
         AgencyContractStatus.Completed => "Completed",
         AgencyContractStatus.Cancelled => "Cancelled",
+        AgencyContractStatus.Renewed => "Renewed",
         _ => "Contract",
     };
 

@@ -24,6 +24,8 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<AgencyContractReminder> AgencyContractReminders { get; set; }
 
+    public virtual DbSet<AgencyContractTariff> AgencyContractTariffs { get; set; }
+
     public virtual DbSet<Advertisement> Advertisements { get; set; }
 
     public virtual DbSet<AdvertisementTranslation> AdvertisementTranslations { get; set; }
@@ -445,6 +447,17 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.PaymentNoticeDays).HasDefaultValue(7);
             entity.Property(e => e.RenewalNoticeDays).HasDefaultValue(30);
             entity.Property(e => e.ReportToTax).HasDefaultValue(true);
+            entity.Property(e => e.ChargeInstallmentInterest).HasDefaultValue(true);
+            entity.Property(e => e.InterestRate).HasColumnType("decimal(9, 6)").HasDefaultValue(0.03m);
+            entity.Property(e => e.FinancingAmount).HasColumnType("decimal(18, 2)").HasDefaultValue(0m);
+            entity.Property(e => e.TaxAmount).HasColumnType("decimal(18, 2)").HasDefaultValue(0m);
+            entity.Property(e => e.PricesIncludeTax).HasDefaultValue(false);
+            entity.Property(e => e.RenewalSaleAmount).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.RenewalSaleCurrencyCode).HasMaxLength(3).IsFixedLength();
+            entity.Property(e => e.RenewalCostAmount).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.RenewalCostCurrencyCode).HasMaxLength(3).IsFixedLength();
+            entity.Property(e => e.RenewalCostInSaleCurrency).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.RenewalPriceSetAt).HasColumnType("datetime");
             entity.Property(e => e.CreatedAt).HasColumnType("datetime");
             entity.Property(e => e.UpdatedAt).HasColumnType("datetime");
             entity.Property(e => e.CostSettledAt).HasColumnType("datetime");
@@ -467,10 +480,17 @@ public partial class AppDbContext : DbContext
             entity.HasOne(d => d.CreatedByMember).WithMany()
                 .HasForeignKey(d => d.CreatedByMemberID)
                 .OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne(d => d.RenewedFromContract).WithMany()
+                .HasForeignKey(d => d.RenewedFromContractID)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_AgencyContracts_RenewedFrom");
         });
 
         modelBuilder.Entity<AgencyContractInstallment>(entity =>
         {
+            entity.Property(e => e.PrincipalAmount).HasColumnType("decimal(18, 2)").HasDefaultValue(0m);
+            entity.Property(e => e.InterestAmount).HasColumnType("decimal(18, 2)").HasDefaultValue(0m);
+            entity.Property(e => e.TaxAmount).HasColumnType("decimal(18, 2)").HasDefaultValue(0m);
             entity.Property(e => e.Amount).HasColumnType("decimal(18, 2)");
             entity.Property(e => e.PaidAmount).HasColumnType("decimal(18, 2)");
             entity.Property(e => e.PaidAt).HasColumnType("datetime");
@@ -493,6 +513,27 @@ public partial class AppDbContext : DbContext
                 .HasForeignKey(d => d.AgencyContractID)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("FK_AgencyContractReminders_AgencyContracts");
+        });
+
+        modelBuilder.Entity<AgencyContractTariff>(entity =>
+        {
+            entity.Property(e => e.Title).HasMaxLength(200);
+            entity.Property(e => e.SaleAmount).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.SaleCurrencyCode).HasMaxLength(3).IsFixedLength();
+            entity.Property(e => e.CostAmount).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.CostCurrencyCode).HasMaxLength(3).IsFixedLength();
+            entity.Property(e => e.CostInSaleCurrency).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.Notes).HasMaxLength(500);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.HasIndex(e => new { e.Kind, e.IsActive }, "IX_AgencyContractTariffs_Kind");
+            entity.HasOne(d => d.SaleCurrencyCodeNavigation).WithMany()
+                .HasForeignKey(d => d.SaleCurrencyCode)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_AgencyContractTariffs_SaleCurrency");
+            entity.HasOne(d => d.CostCurrencyCodeNavigation).WithMany()
+                .HasForeignKey(d => d.CostCurrencyCode)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_AgencyContractTariffs_CostCurrency");
         });
 
         modelBuilder.Entity<Advertisement>(entity =>
@@ -882,6 +923,7 @@ public partial class AppDbContext : DbContext
         {
             entity.HasIndex(e => new { e.WebsiteID, e.Direction, e.InvoiceNumber }, "IX_VatInvoices_Number").IsUnique();
             entity.HasIndex(e => e.OrderID, "IX_VatInvoices_OrderID");
+            entity.HasIndex(e => e.AgencyContractID, "IX_VatInvoices_AgencyContractID").IsUnique();
             entity.HasIndex(e => new { e.WebsiteID, e.InvoiceDate }, "IX_VatInvoices_Website_Date");
             entity.Property(e => e.InvoiceNumber).HasMaxLength(40);
             entity.Property(e => e.CurrencyCode).HasMaxLength(3).IsUnicode(false).IsFixedLength();
@@ -909,6 +951,7 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.CreatedAt).HasColumnType("datetime");
             entity.HasOne(d => d.Website).WithMany().HasForeignKey(d => d.WebsiteID).OnDelete(DeleteBehavior.ClientSetNull);
             entity.HasOne(d => d.Order).WithMany().HasForeignKey(d => d.OrderID);
+            entity.HasOne(d => d.AgencyContract).WithMany().HasForeignKey(d => d.AgencyContractID).OnDelete(DeleteBehavior.ClientSetNull);
             entity.HasOne(d => d.CreatedByMember).WithMany().HasForeignKey(d => d.CreatedByMemberID);
         });
 

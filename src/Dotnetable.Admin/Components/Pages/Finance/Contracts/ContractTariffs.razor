@@ -1,0 +1,180 @@
+@page "/finance/contracts/tariffs"
+@attribute [Authorize(Policy = AdminPolicies.SuperAdminOnly)]
+@using Dotnetable.Application.Contracts
+@inject IAgencyContractService Contracts
+@inject ICurrencyService Currencies
+@inject ISnackbar Snackbar
+@inject IPageLocalizer L
+
+<DNPageTitle Title=@L["contracts.tariffs", "Fixed prices"] />
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4 flex-wrap gap-2">
+    <MudStack Spacing="0">
+        <MudText Typo="Typo.h5" Class="fw-bold">@L["contracts.tariffs", "Fixed prices"]</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">
+            @L["contracts.tariffs.help", "A fixed price, such as a domain, is applied on its own a month before the contract ends. Other prices stay blank until an admin sets them, and website 1 is reminded every other day until then."]
+        </MudText>
+    </MudStack>
+    <MudButton Variant="Variant.Text" Href="/finance/contracts">@L["contracts", "Contracts"]</MudButton>
+</MudStack>
+
+<MudPaper Elevation="0" Class="app-card rounded-lg pa-4 mb-4">
+    <MudGrid Spacing="2">
+        <MudItem xs="12" md="3">
+            <MudSelect T="byte" @bind-Value="_form.Kind" Label="@L["contracts.kind", "Type"]" Variant="Variant.Outlined">
+                @foreach (var kind in AgencyContractText.Kinds)
+                {
+                    <MudSelectItem T="byte" Value="@kind.Value">@L[$"contracts.kind.{kind.Value}", kind.Name]</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" md="5">
+            <MudTextField @bind-Value="_form.Title" Label="@L["title", "Title"]" Variant="Variant.Outlined" />
+        </MudItem>
+        <MudItem xs="12" md="2">
+            <MudNumericField T="decimal" @bind-Value="_form.SaleAmount" Label="@L["contracts.billed", "Billed"]" Variant="Variant.Outlined" Min="0" />
+        </MudItem>
+        <MudItem xs="12" md="2">
+            <MudSelect T="string" @bind-Value="_form.SaleCurrencyCode" Label="@L["currency", "Currency"]" Variant="Variant.Outlined">
+                @foreach (var c in _currencies)
+                {
+                    <MudSelectItem T="string" Value="@c.CurrencyCode">@c.CurrencyCode</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" md="2">
+            <MudNumericField T="decimal" @bind-Value="_form.CostAmount" Label="@L["contracts.cost", "Our cost"]" Variant="Variant.Outlined" Min="0" />
+        </MudItem>
+        <MudItem xs="12" md="2">
+            <MudSelect T="string" @bind-Value="_form.CostCurrencyCode" Label="@L["contracts.cost_currency", "Cost currency"]" Variant="Variant.Outlined">
+                @foreach (var c in _currencies)
+                {
+                    <MudSelectItem T="string" Value="@c.CurrencyCode">@c.CurrencyCode</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" md="3">
+            <MudNumericField T="decimal?" @bind-Value="_form.CostInSaleCurrency" Label="@L["contracts.cost_in_sale", "Cost in the billed currency"]" Variant="Variant.Outlined" Min="0" />
+        </MudItem>
+        <MudItem xs="12" md="2">
+            <MudSelect T="byte?" @bind-Value="_form.TermYears" Label="@L["contracts.term_years", "Term (years)"]" Variant="Variant.Outlined" Clearable="true">
+                <MudSelectItem T="byte?" Value="@((byte?)1)">1</MudSelectItem>
+                <MudSelectItem T="byte?" Value="@((byte?)5)">5</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" md="2">
+            <MudSwitch T="bool" @bind-Value="_form.IsFixed" Color="Color.Primary" Label="@L["contracts.fixed", "Fixed price"]" />
+        </MudItem>
+        <MudItem xs="12" md="2">
+            <MudSwitch T="bool" @bind-Value="_form.IsActive" Color="Color.Primary" Label="@L["active", "Active"]" />
+        </MudItem>
+    </MudGrid>
+    <MudStack Row="true" Spacing="2" Class="mt-3">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="SaveAsync">@L["save", "Save"]</MudButton>
+        <MudButton Variant="Variant.Text" Disabled="_busy" OnClick="Reset">@L["clear", "Clear"]</MudButton>
+    </MudStack>
+</MudPaper>
+
+<MudTable Items="_rows" Hover="true" Dense="true" Loading="_loading">
+    <HeaderContent>
+        <MudTh>@L["contracts.kind", "Type"]</MudTh>
+        <MudTh>@L["title", "Title"]</MudTh>
+        <MudTh class="text-end">@L["contracts.billed", "Billed"]</MudTh>
+        <MudTh class="text-end">@L["contracts.cost", "Our cost"]</MudTh>
+        <MudTh>@L["contracts.term_years", "Term (years)"]</MudTh>
+        <MudTh>@L["contracts.fixed", "Fixed price"]</MudTh>
+        <MudTh></MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd>@L[$"contracts.kind.{context.Kind}", AgencyContractText.KindName(context.Kind)]</MudTd>
+        <MudTd>@context.Title</MudTd>
+        <MudTd Class="text-end">@context.SaleAmount.ToString("0.##") @context.SaleCurrencyCode</MudTd>
+        <MudTd Class="text-end">@context.CostAmount.ToString("0.####") @context.CostCurrencyCode</MudTd>
+        <MudTd>@(context.TermYears?.ToString() ?? "—")</MudTd>
+        <MudTd>@(context.IsFixed ? L["yes", "Yes"] : L["no", "No"])</MudTd>
+        <MudTd>
+            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => Edit(context))" />
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => DeleteAsync(context))" />
+        </MudTd>
+    </RowTemplate>
+</MudTable>
+
+@code {
+    private bool _loading = true;
+    private bool _busy;
+    private List<AgencyContractTariffDto> _rows = new();
+    private List<Currency> _currencies = new();
+    private AgencyContractTariffDto _form = NewForm();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await L.EnsureLoadedAsync();
+        _currencies = await Currencies.GetAllAsync();
+        if (_currencies.Count > 0 && string.IsNullOrWhiteSpace(_form.SaleCurrencyCode))
+        {
+            _form.SaleCurrencyCode = _currencies[0].CurrencyCode;
+            _form.CostCurrencyCode = _currencies[0].CurrencyCode;
+        }
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        _loading = true;
+        _rows = (await Contracts.ListTariffsAsync()).ToList();
+        _loading = false;
+    }
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        var result = await Contracts.SaveTariffAsync(_form);
+        _busy = false;
+        if (!result.Success)
+        {
+            Snackbar.Add(result.Error ?? L["save_failed", "Save failed"], Severity.Error);
+            return;
+        }
+        Snackbar.Add(L["saved", "Saved."], Severity.Success);
+        Reset();
+        await ReloadAsync();
+    }
+
+    private async Task DeleteAsync(AgencyContractTariffDto row)
+    {
+        var result = await Contracts.DeleteTariffAsync(row.AgencyContractTariffID);
+        if (!result.Success)
+        {
+            Snackbar.Add(result.Error ?? L["save_failed", "Save failed"], Severity.Error);
+            return;
+        }
+        await ReloadAsync();
+    }
+
+    private void Edit(AgencyContractTariffDto row) => _form = new AgencyContractTariffDto
+    {
+        AgencyContractTariffID = row.AgencyContractTariffID,
+        Kind = row.Kind,
+        Title = row.Title,
+        SaleAmount = row.SaleAmount,
+        SaleCurrencyCode = row.SaleCurrencyCode,
+        CostAmount = row.CostAmount,
+        CostCurrencyCode = row.CostCurrencyCode,
+        CostInSaleCurrency = row.CostInSaleCurrency,
+        TermYears = row.TermYears,
+        IsFixed = row.IsFixed,
+        IsActive = row.IsActive,
+        Notes = row.Notes,
+    };
+
+    private void Reset() => _form = NewForm(_currencies.FirstOrDefault()?.CurrencyCode);
+
+    private static AgencyContractTariffDto NewForm(string? currency = null) => new()
+    {
+        Kind = (byte)AgencyContractKind.Domain,
+        SaleCurrencyCode = currency ?? "",
+        CostCurrencyCode = currency ?? "",
+        IsFixed = true,
+        IsActive = true,
+    };
+}

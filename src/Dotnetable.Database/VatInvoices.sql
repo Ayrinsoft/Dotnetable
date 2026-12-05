@@ -5,6 +5,7 @@ CREATE TABLE [dbo].[VatInvoices] (
     [InvoiceNumber]         NVARCHAR (40)   NOT NULL,
     [InvoiceDate]           DATETIME        NOT NULL,
     [OrderID]               INT             NULL,
+    [AgencyContractID]      INT             NULL,
     [CurrencyCode]          CHAR (3)        NOT NULL,
     [OurName]               NVARCHAR (200)  NULL,
     [OurNationalId]         NVARCHAR (32)   NULL,
@@ -32,6 +33,7 @@ CREATE TABLE [dbo].[VatInvoices] (
     CONSTRAINT [PK_VatInvoices] PRIMARY KEY CLUSTERED ([VatInvoiceID] ASC),
     CONSTRAINT [FK_VatInvoices_Websites] FOREIGN KEY ([WebsiteID]) REFERENCES [dbo].[Websites] ([WebsiteID]),
     CONSTRAINT [FK_VatInvoices_Orders] FOREIGN KEY ([OrderID]) REFERENCES [dbo].[Orders] ([OrderID]),
+    CONSTRAINT [FK_VatInvoices_AgencyContracts] FOREIGN KEY ([AgencyContractID]) REFERENCES [dbo].[AgencyContracts] ([AgencyContractID]),
     CONSTRAINT [FK_VatInvoices_Members] FOREIGN KEY ([CreatedByMemberID]) REFERENCES [dbo].[Members] ([MemberID])
 );
 
@@ -41,6 +43,9 @@ CREATE UNIQUE NONCLUSTERED INDEX [IX_VatInvoices_Number]
 GO
 CREATE NONCLUSTERED INDEX [IX_VatInvoices_OrderID]
     ON [dbo].[VatInvoices] ([OrderID] ASC);
+GO
+CREATE UNIQUE NONCLUSTERED INDEX [IX_VatInvoices_AgencyContractID]
+    ON [dbo].[VatInvoices] ([AgencyContractID] ASC);
 GO
 CREATE NONCLUSTERED INDEX [IX_VatInvoices_Website_Date]
     ON [dbo].[VatInvoices] ([WebsiteID] ASC, [InvoiceDate] ASC);

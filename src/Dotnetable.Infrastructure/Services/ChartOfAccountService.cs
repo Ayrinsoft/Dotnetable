@@ -58,6 +58,7 @@ public class ChartOfAccountService : IChartOfAccountService
             ("4300", "Markup income", GlAccountType.Income, 120),
             ("4400", "Other income", GlAccountType.Income, 130),
             ("4500", "Agency contract income", GlAccountType.Income, 135),
+            ("4510", "Agency contract financing income", GlAccountType.Income, 136),
             ("5100", "Cost of goods sold", GlAccountType.Expense, 140),
             ("5200", "Payroll expense", GlAccountType.Expense, 150),
             ("5300", "Employer insurance expense", GlAccountType.Expense, 160),

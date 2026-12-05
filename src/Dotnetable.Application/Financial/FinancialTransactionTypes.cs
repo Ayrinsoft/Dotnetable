@@ -46,8 +46,20 @@ public static class FinancialTransactionTypes
     /// <summary>Supplier cost paid. Dr accounts payable, Cr cash.</summary>
     public const string AgencyContractCostPayment = "AgencyContractCostPayment";
 
-    /// <summary>Uncollected installment forgiven. Dr contract income, Cr accounts receivable.</summary>
+    /// <summary>Uncollected service principal forgiven. Dr contract income, Cr accounts receivable.</summary>
     public const string AgencyContractWaiver = "AgencyContractWaiver";
+
+    /// <summary>Installment financing. Dr accounts receivable, Cr financing income (4510). Not service revenue.</summary>
+    public const string AgencyContractFinancing = "AgencyContractFinancing";
+
+    /// <summary>Unearned financing forgiven. Dr financing income, Cr accounts receivable.</summary>
+    public const string AgencyContractFinancingWaiver = "AgencyContractFinancingWaiver";
+
+    /// <summary>VAT on the service price. Dr accounts receivable, Cr tax payable (2200).</summary>
+    public const string AgencyContractTax = "AgencyContractTax";
+
+    /// <summary>VAT forgiven with an unpaid installment. Dr tax payable, Cr accounts receivable.</summary>
+    public const string AgencyContractTaxWaiver = "AgencyContractTaxWaiver";
 }
 
 /// <summary>Values for <c>FinancialLedgerEntry.Flow</c>.</summary>
